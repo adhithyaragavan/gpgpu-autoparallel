@@ -22,11 +22,13 @@ Per kernel (LARGE_DATASET, -O3):
                device's start-up (about 0.16 s on the T4, NOTES 2026-10-16),
                which a long-running application pays once
   seq-ieee, p05-ieee
-               seq and p05 built with --ieee-flag (nvc: -Kieee -Mnofma,
-               correctly rounded division and no fused multiply-adds), only
-               for --ieee-kernels; p05-ieee is checked against seq-ieee. Tells
+               seq and p05 built with --ieee-flag (nvc: -Kieee -Mnofma
+               -Mvect=noassoc: correctly rounded division, no fused
+               multiply-adds, no reassociated vector reductions), only for
+               --ieee-kernels; p05-ieee is checked against seq-ieee. Tells
                compiler floating point apart from a real ordering change
-               (ludcmp differs by 2.4e-9 even without FMA, NOTES 2026-11-28)
+               (ludcmp differs by 2.4e-9 by default and is exact with
+               noassoc, NOTES 2026-11-28)
 Host threads: OMP_NUM_THREADS = --threads (Colab: 2 vCPUs).
 
 Correctness: a POLYBENCH_DUMP_ARRAYS build of each variant printing exact
@@ -183,13 +185,13 @@ def main():
     ap.add_argument("--kernels", nargs="*")
     ap.add_argument("--variants", nargs="*")
     ap.add_argument("--ieee-flag",
-                    help="strict floating point in host code (default: -Kieee -Mnofma "
+                    help="strict floating point in host code (default: -Kieee -Mnofma -Mvect=noassoc "
                          "for nvc, else -ffp-contract=off); device code keeps its own, "
                          "which is fine while gated ludcmp/lu launch no kernels")
     ap.add_argument("--ieee-kernels", nargs="*", default=["ludcmp", "lu"])
     args = ap.parse_args()
     if args.ieee_flag is None:
-        args.ieee_flag = ("-Kieee -Mnofma" if os.path.basename(args.cc).startswith("nvc")
+        args.ieee_flag = ("-Kieee -Mnofma -Mvect=noassoc" if os.path.basename(args.cc).startswith("nvc")
                           else "-ffp-contract=off")
     b = Bench(args)
 

@@ -147,8 +147,8 @@ flags: what `-mp=gpu` alone does), `p05` (P05's own choices with the `{mname}`
 machine model: GPU, host threads or sequential per loop), `p05-naive` (every loop P05 can
 offload goes to the GPU), and both again as `-warm` (the device started before `main`, so
 the timed kernel doesn't pay the ~0.16 s start-up). For ludcmp and lu, `seq-ieee` and
-`p05-ieee` are built with `-Kieee -Mnofma` (correctly rounded division, no fused
-multiply-adds), checked against each other.
+`p05-ieee` are built with `-Kieee -Mnofma -Mvect=noassoc` (correctly rounded division, no
+fused multiply-adds, no reassociated vector reductions), checked against each other.
 Correctness: exact hex dumps against `seq`. `gpu_launches` counts kernel launches (0 = every guard chose the host).
 
 **When it finishes, download `polybench-t4.csv` (Colab: the last cell offers it; Kaggle: the

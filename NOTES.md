@@ -4069,3 +4069,30 @@ syr2k, syrk) all have such walks.
   priced; e.g. 2mm:89's GPU guard goes from 2^32 to 2^28 ops (LARGE is 3.2e9). doitgen's 160-double
   rows (1280 B) are below the page rule. Real numbers need a Kaggle calibration run
   (`eval/colab/calibrate.ipynb` regenerated), then the fifth PolyBench run.
+
+## 2026-11-28 — Phase 3.2: why ludcmp differs under nvc (`fp_diag`, b8c3b3c)
+
+`eval/colab/fp_diag.ipynb` on a Colab T4 (nvc 26.11, host `-tp skylake-avx512`, 2 threads, LARGE).
+Each flag set builds seq and P05's rewrites with the same extra flags:
+
+| flags | seq vs default seq | p05 gated vs seq (same flags) | p05 naive vs seq (same flags) |
+|---|---|---|---|
+| default | — | differs 2.42e-9 | differs 5.42e-9 |
+| `-Kieee -Mnofma` | 5.0e-9 | differs 2.78e-9 | differs 2.55e-9 |
+| `-Mvect=noassoc` | 5.18e-9 | **exact** | **exact** |
+| `-Mnovect` | 5.18e-9 | **exact** | **exact** |
+| all of them | 5.56e-9 | **exact** | **exact** |
+
+- **The cause is nvc's vector reassociation, not P05.** By default nvc vectorizes ludcmp's scalar
+  reduction (`w -= A[i][j] * y[j]`) with reassociation, and it does this differently in the
+  outlined OpenMP region than in the sequential function. Each of the two flags that stop it
+  makes both rewrites bit-identical to seq. `-Kieee -Mnofma` doesn't stop it, which is why
+  run 4's p05-ieee still differed. Sequential ludcmp itself moves by 5e-9 from one flag set to
+  another, so the run-to-run difference is no larger than nvc's own.
+- **One pragma is responsible:** ludcmp:115, the forward substitution. On its own it gives the
+  whole 2.42e-9; ludcmp:35 and :43 on their own are exact. lu is exact under every flag set
+  (`-Kieee` moves seq lu by 2e-12, and the rewrites move with it).
+- So the harness's strict build (`seq-ieee`/`p05-ieee`, `gpu_run.py --ieee-flag`) is now
+  `-Kieee -Mnofma -Mvect=noassoc` for nvc. Timed builds keep the default flags. The PolyBench
+  notebook was regenerated (kaggle-t4.json has no strided keys yet, so `-strided` prices nothing). Exactness under clang was already shown on the
+  Mac (NOTES 2026-11-28, run 4).
