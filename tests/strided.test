@@ -1,0 +1,74 @@
+# Phase 3.2 (-strided): column walks priced from a machine file with the
+# strided_ keys (tests/strided.c pins the built-in defaults, which don't
+# price them). Loop lines are those of the generated fixture.
+#
+# Priced: gemm's i and j loops (one walk per 3 ops of the leading term), a
+# 1-D column, constant trips (512 per iteration), 1024 floats a row (4 KiB),
+# a run-time row length, a column walked upwards, three reads of one element
+# (one walk). Not: row walks, a walk once per iteration around an inner loop,
+# 256 doubles a row (2 KiB), a callee's, a run of 3, an address, a walk only
+# in a lower term of the work.
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided.json -- %cflags | FileCheck --check-prefix=ON %s
+ON-LABEL: strided.c:30:3
+ON: strided: accesses moving >= 4 KiB per innermost iteration, (1 * (double)(n) * (double)(n))/iteration, 0.333 per op in the work's leading term; each costs at least 1.300 ns on one thread, 0.800 ns all threads together
+ON: cpu-vs-seq: threading pays off when ((double)(n) * (1 * (double)(n) + 3 * (double)(n) * (double)(n)) >= 16384); crossover at 11904.000 ops
+ON: -> GPU_OFFLOAD if ((double)(n) * ((1 * (double)(n) + 3 * (double)(n) * (double)(n)) - 13603) >= 32768)
+ON-LABEL: strided.c:45:5
+ON: strided: {{.*}}(1 * (double)(n))/iteration, 0.333 per op
+ON-LABEL: strided.c:80:3
+ON-NOT: strided:
+ON-LABEL: strided.c:111:3
+ON: strided: {{.*}}, 1/iteration;
+ON-LABEL: strided.c:129:3
+ON: strided: {{.*}}, 512/iteration;
+ON: trip count 512 (known): t_seq=340.787 us, t_cpu=211.699 us
+ON-LABEL: strided.c:163:3
+ON-NOT: strided:
+ON-LABEL: strided.c:196:3
+ON-NOT: strided:
+ON-LABEL: strided.c:221:3
+ON: strided: {{.*}}, 512/iteration;
+ON-LABEL: strided.c:252:3
+ON: strided: {{.*}}(1 * (double)(n))/iteration, 0.500 per op
+ON-LABEL: strided.c:289:3
+ON-NOT: strided:
+ON-LABEL: strided.c:339:3
+ON-NOT: strided:
+ON-LABEL: strided.c:369:3
+ON: strided: {{.*}}(1 * (double)(n))/iteration, 0.250 per op
+ON-LABEL: strided.c:400:3
+ON-NOT: strided:
+ON-LABEL: strided.c:421:3
+ON: strided: {{.*}}(1 * (double)(n))/iteration, 0.333 per op
+ON-LABEL: strided.c:456:3
+ON-NOT: strided:
+ON-LABEL: strided.c:472:5
+
+# Off, with the same machine file: nothing priced, the old numbers.
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided.json -strided=off -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-LABEL: strided.c:30:3
+OFF: cpu-vs-seq: threading pays off when ((double)(n) * (1 * (double)(n) + 3 * (double)(n) * (double)(n)) >= 65536); crossover at 39747.456 ops
+OFF: -> GPU_OFFLOAD if ((double)(n) * ((1 * (double)(n) + 3 * (double)(n) * (double)(n)) - 195260) >= 524288)
+OFF-LABEL: strided.c:129:3
+OFF: trip count 512 (known): t_seq=167.656 us, t_cpu=82.962 us
+
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided.json -strided=off -- %cflags | FileCheck --check-prefix=NONE %s
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided.json -maps=bound -- %cflags | FileCheck --check-prefix=NONE %s
+NONE: Analyzed
+NONE-NOT: strided:
+
+# The rate path (1-D loop, symbolic trips): a row per iteration costs more
+# in bytes than a 1.3 ns walk, so a 1 us one shows the term.
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided_slow.json -- %cflags | FileCheck --check-prefix=SLOW %s
+SLOW-LABEL: strided.c:111:3
+SLOW: per-element rate gpu=0.901 us/iter, cpu=0.500 us/iter, seq=1.000 us/iter
+SLOW: cpu-vs-seq: threading pays off when (n >= 4)
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided_slow.json -strided=off -- %cflags | FileCheck --check-prefix=SLOWOFF %s
+SLOWOFF-LABEL: strided.c:111:3
+SLOWOFF: per-element rate gpu=0.901 us/iter, cpu=0.158 us/iter, seq=0.327 us/iter
+
+# The keys are optional, but come together, and must be numbers.
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/bad_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=BAD %s
+BAD: "cpu" needs a number "strided_access_ns"
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/half_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=HALF %s
+HALF: "cpu" needs both strided_ keys, or neither

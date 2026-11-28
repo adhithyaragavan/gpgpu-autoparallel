@@ -87,6 +87,8 @@ def main():
     region = step("empty_parallel_for_us", lambda: run(binary, "region"))
     first = step("first_parallel_us", lambda: fresh(binary, "first"))
     first0 = step("first_parallel_if0_us", lambda: fresh(binary, "first_if0"))
+    walk1 = step("colwalk_1thread_ns", lambda: run(binary, "strided1"))
+    walkn = step("colwalk_all_ns", lambda: run(binary, "stridedN"))
 
     cpu = {
         "throughput_gflops": round(ops1, 3),
@@ -98,6 +100,12 @@ def main():
         "single_core_dram_share": round(min(stream1 / streamn, 1.0), 3),
         "thread_start_us": round(region, 3),
         "runtime_init_us": round(max(statistics.median(first) - region, 0.0), 3),
+        # Phase 3.2: one iteration of a column walk (an access moving a cache
+        # line or more per innermost iteration), its ops included: the model
+        # prices such a loop at max(ops, bytes, accesses * this), one thread
+        # and all threads together.
+        "strided_access_ns": round(walk1, 3),
+        "strided_access_all_ns": round(walkn, 3),
     }
     out = {
         "name": a.name,

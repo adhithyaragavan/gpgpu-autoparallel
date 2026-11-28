@@ -4027,3 +4027,45 @@ rows ran (no naive timeouts any more: syrk/syr2k naive now launch 2 kernels, not
   A[i][j] in memory. Suspect: nvc reassociates that reduction (its `-Mvect` default allows
   associativity changes) in one build and not the other. Unverified; P05 itself doesn't reorder:
   each j runs on one thread, k in order.
+
+## 2026-11-28 — Phase 3.2: `-strided` (column walks priced on the host)
+
+Run 4's gated losses (2mm 0.61x, 3mm 0.44x) come from loops that walk B[k][j] down a column: the
+model priced the host at its peak op rate, so the CPU looked fast and the GPU guard stayed at 2^32.
+The kernels where naive beat gated in run 4 (2mm, 3mm, correlation, covariance, mvt, symm, trmm,
+syr2k, syrk) all have such walks.
+
+- **Calibration.** `calibrate.c` gains `strided1`/`stridedN`: gemm's i-j-k order over 1024 x 2048
+  doubles, B[k][j] moving 8 KiB per k. Recorded as `cpu.strided_access_ns` (one thread) and
+  `cpu.strided_access_all_ns` (all threads, total time / iterations), the time per iteration with
+  its 9 ops included. Optional keys, both or neither; without them nothing changes. C may alias A
+  and B, so the walk carries a load-store chain on C[i][j], as PolyBench's kernels do (none
+  restrict): a chain-free walk (a transpose) is overpriced by about 1.4x (review, M4).
+- **Which accesses.** `stridedAccesses` (DataRegions.cpp, RegionPlan::Strided): the loop's own
+  affine accesses whose address moves >= 4 KiB per iteration of the innermost loop around them
+  (|coefficient| x later extents x element size; a run-time row length counts as long), over a run
+  of >= 64 iterations (or of unknown length). Not: address-only accesses, callees' accesses,
+  `.field` accesses; repeats of one access in one loop count once. The 4 KiB and the 64 come from
+  the review: a 64 B stride over a 32 KiB array ran at 0.31 ns vs the walk's 2.67 on the M4, and a
+  3-row run (`out[c][i]`, c < 3) is a stream, its lines reused by the next i. The calibrated number
+  is mostly line + TLB misses (B's 2048 lines per j stay in L2), so it holds for page strides.
+- **Pricing.** Seq and CPU times are max(ops, bytes, walks x cost) on each path: concrete trips,
+  symbolic trip with constant work (rates), and symbolic work W, where the per-op costs become
+  max(1/rate, Rho x cost) with Rho = walks per op in W's leading terms (most factors). Walks only in
+  lower terms (once per outer iteration, around an inner loop) are amortized: Rho 0. GPU unchanged.
+- `-strided=off`, or a machine file without the keys: byte-identical to b8c3b3c over 130 runs
+  (tests, benchmarks, 30 PolyBench kernels x gated/naive). Needs a plan: `-maps=bound` turns it
+  off too.
+- New `tests/strided.{c,test}` (+ `Inputs/strided*.json`, `half_strided.json`, `bad_strided.json`)
+  and `eval/runtime/strided_main.c` (in CI, also gated with the machine file).
+- **Review** (adversarial, verified by running): no correctness bugs; 3 over-counting bugs fixed
+  (64 B rule priced streams at the walk's cost; `&A[i][0]` counted and flipped a SEQUENTIAL loop to
+  CPU_PARALLEL; repeated reads counted each), a calibration-comment slip, half-specified machine
+  files now rejected, and the test was mostly untested pricing: it now pins the guards, t_seq/t_cpu
+  and (with a 1 us walk, `strided_slow.json`) the rate path, plus negative stride, short run,
+  address, repeats and a lower-term-only walk; mutation-checked (Rho dropped from the per-op cost
+  fails). Left as designed: "leading term" means most factors, not the largest at run time.
+- **PolyBench (placeholder costs 1.3 / 0.8 ns, kaggle-t4 otherwise):** 32 loops in 17 kernels
+  priced; e.g. 2mm:89's GPU guard goes from 2^32 to 2^28 ops (LARGE is 3.2e9). doitgen's 160-double
+  rows (1280 B) are below the page rule. Real numbers need a Kaggle calibration run
+  (`eval/colab/calibrate.ipynb` regenerated), then the fifth PolyBench run.

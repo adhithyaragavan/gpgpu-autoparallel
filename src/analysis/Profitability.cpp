@@ -323,6 +323,7 @@ struct Field {
   double MachineModel::*Dbl = nullptr;
   unsigned MachineModel::*Uns = nullptr;
   cl::Option *Flag = nullptr;
+  bool Optional = false; ///< may be absent (keeps the default)
 };
 
 std::vector<Field> cpuFields() {
@@ -335,7 +336,11 @@ std::vector<Field> cpuFields() {
            nullptr, &FlagSingleCoreDramShare},
           {"thread_start_us", &MachineModel::ThreadStartUs, nullptr,
            &FlagThreadStartUs},
-          {"runtime_init_us", &MachineModel::CpuInitUs, nullptr, nullptr}};
+          {"runtime_init_us", &MachineModel::CpuInitUs, nullptr, nullptr},
+          {"strided_access_ns", &MachineModel::StridedAccessNs, nullptr,
+           nullptr, true},
+          {"strided_access_all_ns", &MachineModel::StridedAccessAllNs, nullptr,
+           nullptr, true}};
 }
 
 std::vector<Field> gpuFields() {
@@ -363,8 +368,20 @@ llvm::Error readSection(const json::Object &O, const char *Name,
     if (llvm::none_of(Fields, [&](const Field &F) { return KV.first == F.Key; }))
       return machineError("unknown key \"" + KV.first.str() + "\" in \"" +
                           Name + "\"");
+  // The optional keys come together or not at all.
+  unsigned Opt = 0, Given = 0;
+  for (const Field &F : Fields)
+    if (F.Optional) {
+      ++Opt;
+      Given += O.get(F.Key) != nullptr;
+    }
+  if (Given != 0 && Given != Opt)
+    return machineError("\"" + std::string(Name) +
+                        "\" needs both strided_ keys, or neither");
   for (const Field &F : Fields) {
     std::optional<double> V = O.getNumber(F.Key);
+    if (!V && F.Optional && !O.get(F.Key))
+      continue;
     if (!V)
       return machineError("\"" + std::string(Name) + "\" needs a number \"" +
                           F.Key + "\"");
@@ -551,9 +568,10 @@ public:
   WorkCounter(const llvm::DenseMap<const ForStmt *, const LoopInfo *> &LoopOf,
               const llvm::DenseMap<const ForStmt *, TripFactor> &Trips,
               std::function<double(const FunctionDecl *)> Ops, WorkPoly &Out,
-              std::vector<std::string> Key = {}, double Mult = 1.0)
+              std::vector<std::string> Key = {}, double Mult = 1.0,
+              const llvm::DenseSet<const Expr *> *Only = nullptr)
       : LoopOf(LoopOf), Trips(Trips), Ops(std::move(Ops)), Out(Out),
-        Key(std::move(Key)), Mult(Mult) {}
+        Key(std::move(Key)), Mult(Mult), Only(Only) {}
 
   bool TraverseForStmt(ForStmt *FS) {
     std::vector<std::string> K = Key;
@@ -572,25 +590,36 @@ public:
       return RecursiveASTVisitor::TraverseForStmt(FS); // counted once
     }
     TraverseStmt(FS->getInit());
-    WorkCounter Inner(LoopOf, Trips, Ops, Out, K, M);
+    WorkCounter Inner(LoopOf, Trips, Ops, Out, K, M, Only);
     Inner.TraverseStmt(FS->getCond());
     Inner.TraverseStmt(FS->getInc());
     Inner.TraverseStmt(FS->getBody());
     return true;
   }
+  bool VisitExpr(Expr *E) {
+    if (Only && Only->contains(E))
+      add(1.0);
+    return true;
+  }
   bool VisitBinaryOperator(BinaryOperator *BO) {
+    if (Only)
+      return true;
     double N = 0.0;
     OpCountVisitor(N).VisitBinaryOperator(BO);
     add(N);
     return true;
   }
   bool VisitUnaryOperator(UnaryOperator *UO) {
+    if (Only)
+      return true;
     double N = 0.0;
     OpCountVisitor(N).VisitUnaryOperator(UO);
     add(N);
     return true;
   }
   bool VisitCallExpr(CallExpr *CE) {
+    if (Only)
+      return true;
     if (const FunctionDecl *F = CE->getDirectCallee())
       add(Ops(F));
     return true;
@@ -607,6 +636,7 @@ private:
   WorkPoly &Out;
   std::vector<std::string> Key;
   double Mult;
+  const llvm::DenseSet<const Expr *> *Only;
 };
 
 std::string coefText(double C) {
@@ -830,6 +860,47 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
       V.Reasons.push_back("work/iteration: " + polyText(Work) +
                           " ops (inner loops by their ranges)");
   }
+
+  // Phase 3.2 (-strided): accesses moving a cache line or more per
+  // innermost iteration, counted like the ops (StridedIter per iteration;
+  // with symbolic work, Rho per op from the leading term). Each costs at
+  // least the machine's column-walk time: the targets' times become
+  // max(ops, bytes, accesses * that).
+  const double StrSeq = Machine.StridedAccessNs * 1e-3;    // us
+  const double StrAll = Machine.StridedAccessAllNs * 1e-3; // us
+  double StridedIter = 0.0, Rho = 0.0;
+  if (Plan && !Plan->Strided.empty() && StrSeq > 0.0 && StrAll > 0.0) {
+    static const llvm::DenseMap<const ForStmt *, TripFactor> NoTrips;
+    WorkPoly SW;
+    WorkCounter SC(LoopOf, SymWork ? Plan->InnerTrips : NoTrips,
+                   [](const FunctionDecl *) { return 0.0; }, SW, {}, 1.0,
+                   &Plan->Strided);
+    SC.TraverseStmt(const_cast<Stmt *>(LI.Loop->getBody()));
+    if (!SymWork) {
+      for (const auto &[K, C] : SW)
+        StridedIter += C;
+    } else {
+      // The work's leading terms (most factors): what dominates at the
+      // sizes a guard decides. Strided accesses only in lower terms (once
+      // per outer iteration, around an inner loop) are amortized: Rho 0.
+      size_t Lead = 0;
+      for (const auto &[K, C] : Work)
+        Lead = std::max(Lead, K.size());
+      for (const auto &[K, C] : Work)
+        if (K.size() == Lead && C > 0.0)
+          if (auto It = SW.find(K); It != SW.end())
+            Rho = std::max(Rho, It->second / C);
+    }
+    if (StridedIter > 0.0 || Rho > 0.0)
+      V.Reasons.push_back(
+          "strided: accesses moving >= 4 KiB per innermost iteration, " +
+          (SymWork ? polyText(SW) + "/iteration, " + fmtNum(Rho) +
+                         " per op in the work's leading term"
+                   : fmtNum(StridedIter) + "/iteration") +
+          "; each costs at least " + fmtNum(Machine.StridedAccessNs) +
+          " ns on one thread, " + fmtNum(Machine.StridedAccessAllNs) +
+          " ns all threads together");
+  }
   V.Reasons.push_back(
       "intensity: " + fmtNum(V.Costs.Intensity) +
       " flop/byte  (this machine's break-even: " +
@@ -911,8 +982,8 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
     const std::string N = V.TripCount ? std::to_string(*V.TripCount)
                                       : "(double)(" + LI.BoundText + ")";
     const std::string W = polyText(Work);
-    const double Fs = usPerFlop(Machine.CpuThroughputGFs);
-    const double Fc = usPerFlop(CpuAggGFs);
+    const double Fs = std::max(usPerFlop(Machine.CpuThroughputGFs), Rho * StrSeq);
+    const double Fc = std::max(usPerFlop(CpuAggGFs), Rho * StrAll);
     const double Fg = usPerFlop(Machine.GpuThroughputGFs);
     V.Reasons.push_back("total work n * W, n = " + N + "; per op seq=" +
                         fmtUs(Fs) + ", cpu=" + fmtUs(Fc) + ", gpu=" + fmtUs(Fg) +
@@ -998,15 +1069,17 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
           AllKnown ? Bytes : BytesPerIter * static_cast<double>(N);
     }
 
-    V.Costs.SeqUs =
-        std::max(V.Costs.Flops * usPerFlop(Machine.CpuThroughputGFs),
-                 V.Costs.TouchedBytes *
-                     usPerByte(Machine.DramBandwidthGBs *
-                               Machine.SingleCoreDramShare));
+    const double Strided = StridedIter * static_cast<double>(N);
+    V.Costs.SeqUs = std::max(
+        {V.Costs.Flops * usPerFlop(Machine.CpuThroughputGFs),
+         V.Costs.TouchedBytes *
+             usPerByte(Machine.DramBandwidthGBs * Machine.SingleCoreDramShare),
+         Strided * StrSeq});
 
-    double CpuCompute =
-        std::max(V.Costs.Flops * usPerFlop(CpuAggGFs),
-                 V.Costs.TouchedBytes * usPerByte(Machine.DramBandwidthGBs));
+    double CpuCompute = std::max(
+        {V.Costs.Flops * usPerFlop(CpuAggGFs),
+         V.Costs.TouchedBytes * usPerByte(Machine.DramBandwidthGBs),
+         Strided * StrAll});
     V.Costs.CpuUs = CpuCompute + ThreadFixedUs +
                     static_cast<double>(N) * inspectUsPerIter(Safety);
     // Known unconditionally at this trip count: no CpuGuardExpr is needed
@@ -1067,15 +1140,17 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
                  BytesPerIter * usPerByte(Machine.GpuBandwidthGBs));
     double RateGpu = GpuTransferRate + GpuComputeRate;
     double RateCpu =
-        std::max(OpsPerIter * usPerFlop(CpuAggGFs),
-                 BytesPerIter * usPerByte(Machine.DramBandwidthGBs)) +
+        std::max({OpsPerIter * usPerFlop(CpuAggGFs),
+                  BytesPerIter * usPerByte(Machine.DramBandwidthGBs),
+                  StridedIter * StrAll}) +
         inspectUsPerIter(Safety);
     // Single-core rate, for the same reason SeqUs uses SingleCoreDramShare
     // in the concrete-trip branch above: one core cannot saturate DRAM.
     double RateSeq =
-        std::max(OpsPerIter * usPerFlop(Machine.CpuThroughputGFs),
-                 BytesPerIter * usPerByte(Machine.DramBandwidthGBs *
-                                          Machine.SingleCoreDramShare));
+        std::max({OpsPerIter * usPerFlop(Machine.CpuThroughputGFs),
+                  BytesPerIter * usPerByte(Machine.DramBandwidthGBs *
+                                           Machine.SingleCoreDramShare),
+                  StridedIter * StrSeq});
 
     V.Reasons.push_back(
         "trip count symbolic (bound: " + LI.BoundText +

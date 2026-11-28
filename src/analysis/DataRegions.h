@@ -50,6 +50,7 @@
 
 #include "clang/AST/ASTContext.h"
 #include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/StringRef.h"
 
 #include <cstdint>
@@ -146,7 +147,16 @@ struct RegionPlan {
   /// clauses are only valid when all hold: the GPU loop runs behind them
   /// (ProfitabilityVerdict::BranchCheck), and never in a target data region.
   std::vector<std::string> SectionApart;
+  /// Phase 3.2 (-strided): the accesses (ArrayAccess::E) whose address
+  /// moves a page or more per iteration of the innermost loop around them,
+  /// over a long run (gemm's B[k][j] under k): the cost model prices each
+  /// execution at the machine's measured column-walk cost. Empty without a
+  /// plan (-maps=bound).
+  llvm::DenseSet<const clang::Expr *> Strided;
 };
+
+/// Phase 3.2: is -strided on (the default)?
+bool stridedFromFlags();
 
 /// Phase 2.2: one section covering every section in Regs (all of one base,
 /// from loops that map it with the same shape): an Object whole, a pointer
@@ -173,6 +183,9 @@ public:
   /// with names written just before the loop in F.
   RegionPlan plan(const LoopInfo &LI, const LoopAccesses &A,
                   const clang::FunctionDecl *F);
+
+  /// Phase 3.2: RegionPlan::Strided for A.
+  llvm::DenseSet<const clang::Expr *> stridedAccesses(const LoopAccesses &A) const;
 
 private:
   clang::ASTContext &Ctx;

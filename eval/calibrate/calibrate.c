@@ -8,6 +8,9 @@
 //         ops1 / opsN         ops/s as p05tool counts them, 1 thread / all, G/s
 //         first / first_if0   this process's first `parallel` (if(0)), us
 //         region              an empty `parallel for` once the runtime is up, us
+//         strided1 / stridedN ns per iteration of a column walk (gemm's i-j-k
+//                             order: B[k][j] moves a row per k), 1 thread /
+//                             all threads together (Phase 3.2)
 // Device (built with -DP05_TARGET):
 //         tfirst              this process's first `target`, us
 //         tlaunch             an empty kernel once the device is up, us
@@ -62,6 +65,31 @@ void ops_kernel(double *out, const double *in, long n) {
     FMA64(x)
     out[i] = x;
   }
+}
+
+// Phase 3.2: the column walk. k innermost, so B[k * nj + j] moves nj
+// elements (8 KiB) per iteration: every access a new cache line, and on
+// 4 KiB pages a new page. B's 2048 lines per j (128 KiB) are reused by the
+// next 7 j, so this is mostly line and TLB misses, not DRAM. C may alias A
+// and B, so C[i][j] is reloaded and stored every k: a dependence chain,
+// as in PolyBench's kernels (none restrict). The time per iteration, its
+// 9 ops included, is what the model charges such an access
+// (strided_access_ns); it holds for strides of a page or more.
+#define CW_NJ 1024
+#define CW_NK 2048
+void colwalk(double *C, const double *A, const double *B, long ni) {
+  for (long i = 0; i < ni; i++)
+    for (long j = 0; j < CW_NJ; j++)
+      for (long k = 0; k < CW_NK; k++)
+        C[i * CW_NJ + j] += A[i * CW_NK + k] * B[k * CW_NJ + j];
+}
+
+static void colwalk_par(double *C, const double *A, const double *B, long ni) {
+#pragma omp parallel for schedule(static)
+  for (long i = 0; i < ni; i++)
+    for (long j = 0; j < CW_NJ; j++)
+      for (long k = 0; k < CW_NK; k++)
+        C[i * CW_NJ + j] += A[i * CW_NK + k] * B[k * CW_NJ + j];
 }
 
 static void triad_par(double *a, const double *b, const double *c, long n) {
@@ -131,6 +159,26 @@ static double host_ops(int threads) {
   }
   sink = x.a[n / 3];
   return (double)OPS_PER_ELEM * n / us / 1e3; // G ops/s
+}
+
+static double host_strided(int threads) {
+  // Four rows of i per thread, so every thread walks all of B several times.
+  const long ni = 4L * (threads == 1 ? 1 : omp_get_max_threads());
+  double *A = alloc(ni * CW_NK, 0.5), *B = alloc((long)CW_NK * CW_NJ, 0.25);
+  double *C = alloc(ni * CW_NJ, 0.0);
+  double b = 1e300;
+  for (int r = 0; r < 4; r++) { // the first run warms the pages up
+    double t0 = now_us();
+    if (threads == 1)
+      colwalk(C, A, B, ni);
+    else
+      colwalk_par(C, A, B, ni);
+    double t = now_us() - t0;
+    if (r > 0 && t < b)
+      b = t;
+  }
+  sink = C[ni / 2];
+  return b * 1e3 / ((double)ni * CW_NJ * CW_NK); // ns per iteration
 }
 
 // A run-time false, so the compiler can't drop the construct.
@@ -297,6 +345,10 @@ int main(int argc, char **argv) {
     v = first_region(1);
   else if (!strcmp(b, "region"))
     v = empty_region();
+  else if (!strcmp(b, "strided1"))
+    v = host_strided(1);
+  else if (!strcmp(b, "stridedN"))
+    v = host_strided(0);
   else if (!strcmp(b, "threads"))
     v = omp_get_max_threads();
 #ifdef P05_TARGET

@@ -7,6 +7,8 @@
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/Support/CommandLine.h"
 
+#include <set>
+
 using namespace clang;
 
 namespace p05 {
@@ -304,6 +306,98 @@ RegionPlanner::RegionPlanner(ASTContext &Ctx, const std::vector<LoopInfo> &Loops
     LoopOf[L.Loop] = &L;
 }
 
+namespace {
+enum class StridedMode { On, Off };
+llvm::cl::opt<StridedMode> FlagStrided(
+    "strided",
+    llvm::cl::desc("Price accesses that move a page or more per innermost "
+                   "iteration at the machine's column-walk cost (Phase 3.2; "
+                   "needs both strided_ keys in the -machine file, and "
+                   "-maps=ranges)"),
+    llvm::cl::values(
+        clEnumValN(StridedMode::On, "on", "price them (default)"),
+        clEnumValN(StridedMode::Off, "off",
+                   "bytes and ops only (ablation baseline)")),
+    llvm::cl::init(StridedMode::On));
+} // namespace
+
+bool stridedFromFlags() { return FlagStrided == StridedMode::On; }
+
+/// Phase 3.2: the loop's own accesses (not a callee's) that walk memory
+/// the way the calibrated column walk does: the address moves a page or
+/// more per iteration of the innermost loop around them, over at least
+/// MinRun iterations. Shorter strides stay in the hardware's reach (a 64 B
+/// stride over 32 KiB ran at a tenth of the walk's cost on the M4), and a
+/// short run's lines are reused by the next outer iteration (`out[c][i]`
+/// under `c < 3` streams). The stride is the innermost variable's
+/// coefficient in each subscript times the declared extents of the
+/// dimensions after it; an extent known only as text (a run-time row
+/// length) counts as long, a run of unknown length too. Anything else
+/// unknown: not strided (the old pricing). Address-only accesses are not
+/// memory accesses, and repeats of one access in one loop count once.
+static llvm::DenseSet<const Expr *> stridedAccessesImpl(const LoopAccesses &A,
+                                                        ASTContext &Ctx) {
+  llvm::DenseSet<const Expr *> Out;
+  constexpr double Page = 4096.0;
+  constexpr int64_t MinRun = 64;
+  std::set<std::string> Seen;
+  for (const ArrayAccess &X : A.Accesses) {
+    if (!X.E || !X.Base || !X.Affine || !X.Within.empty() || X.ViaMember ||
+        X.Kind == AccessKind::AddressTaken)
+      continue;
+    const VarDecl *IV = X.InnerIVs.empty() ? A.RootIV : X.InnerIVs.back();
+    const QualType T = accessedType(X);
+    if (!IV || T.isNull() || T->isIncompleteType())
+      continue;
+    if (auto R = A.Ranges.find(IV); R != A.Ranges.end() && R->second.Lo &&
+                                    R->second.Hi && R->second.Lo->isConstant() &&
+                                    R->second.Hi->isConstant() &&
+                                    R->second.Hi->Const - R->second.Lo->Const + 1 <
+                                        MinRun)
+      continue;
+    const int64_t Elem = Ctx.getTypeSizeInChars(T).getQuantity();
+    bool Long = false;
+    for (size_t D = 0; D < X.Subscripts.size() && !Long; ++D) {
+      const int64_t C = X.Subscripts[D].coeff(IV);
+      if (C == 0)
+        continue;
+      // Elements per unit of dimension D: the extents after it.
+      double Units = 1.0;
+      bool Known = true, Symbolic = false;
+      for (size_t E = D + 1; E < X.Subscripts.size(); ++E) {
+        if (E < X.Extents.size() && X.Extents[E] > 0)
+          Units *= static_cast<double>(X.Extents[E]);
+        else if (E < X.DimExtents.size() && !X.DimExtents[E].empty())
+          Symbolic = true;
+        else
+          Known = false;
+      }
+      if (!Known)
+        continue;
+      if (Symbolic ||
+          std::abs(static_cast<double>(C)) * Units * static_cast<double>(Elem) >=
+              Page)
+        Long = true;
+    }
+    if (!Long)
+      continue;
+    std::string Key;
+    llvm::raw_string_ostream K(Key);
+    K << static_cast<const void *>(X.Base) << '@'
+      << static_cast<const void *>(IV);
+    for (const AffineExpr &S : X.Subscripts)
+      K << '[' << S.str() << ']';
+    if (Seen.insert(K.str()).second)
+      Out.insert(X.E);
+  }
+  return Out;
+}
+
+llvm::DenseSet<const Expr *>
+RegionPlanner::stridedAccesses(const LoopAccesses &A) const {
+  return stridedAccessesImpl(A, Ctx);
+}
+
 RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
                                const FunctionDecl *F) {
   RegionPlan Plan;
@@ -318,6 +412,8 @@ RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
     Fail("the loop's iteration space is not known");
     return Plan;
   }
+  if (stridedFromFlags())
+    Plan.Strided = stridedAccesses(A);
   const NameScope Names(Ctx, F, LI.Loop->getBeginLoc());
   auto RangeOf = [&](const VarDecl *V) -> const IVRange * {
     auto It = A.Ranges.find(V);

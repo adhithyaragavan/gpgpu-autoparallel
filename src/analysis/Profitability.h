@@ -215,6 +215,14 @@ struct MachineModel {
   double CpuInitUs = 0.0;
   double GpuInitUs = 0.0;
 
+  /// Phase 3.2 (-strided): one iteration of a column walk, in ns: on one
+  /// thread, and all threads together (total time / iterations). A loop
+  /// whose accesses move a cache line or more per innermost iteration costs
+  /// at least this per such access. 0 = not modelled (the built-in
+  /// defaults, and machine files without the optional keys).
+  double StridedAccessNs = 0.0;
+  double StridedAccessAllNs = 0.0;
+
   /// False for a machine file with no "gpu" section (a host without a
   /// device): the cost model never chooses GPU offload.
   bool HasGpu = true;

@@ -1,0 +1,21 @@
+{
+  "name": "strided-slow",
+  "cpu": {
+    "throughput_gflops": 13.356,
+    "cores": 3,
+    "dram_bandwidth_gbs": 25.999,
+    "single_core_dram_share": 0.483,
+    "thread_start_us": 1.984,
+    "runtime_init_us": 300.811,
+    "strided_access_ns": 1000.0,
+    "strided_access_all_ns": 500.0
+  },
+  "gpu": {
+    "kernel_launch_us": 9.747,
+    "pcie_bandwidth_gbs": 4.636,
+    "throughput_gflops": 145.811,
+    "bandwidth_gbs": 261.905,
+    "init_us": 295385.181
+  },
+  "notes": "tests/strided.test: column walks at 1 us, so they dominate every rate"
+}
