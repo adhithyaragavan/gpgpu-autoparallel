@@ -4096,3 +4096,20 @@ Each flag set builds seq and P05's rewrites with the same extra flags:
   `-Kieee -Mnofma -Mvect=noassoc` for nvc. Timed builds keep the default flags. The PolyBench
   notebook was regenerated (kaggle-t4.json has no strided keys yet, so `-strided` prices nothing). Exactness under clang was already shown on the
   Mac (NOTES 2026-11-28, run 4).
+
+## 2026-11-29 — Phase 3.2: Kaggle calibration with column walks; the walk was a set-conflict case
+
+The Kaggle calibration (2026-11-28 notebook, 56c0b06) gave `strided_access_ns` 8.155 and
+`strided_access_all_ns` 4.16; everything else stayed within 4% of `machine/kaggle-t4.json`. Not merged:
+- **8.155 ns is 5x what PolyBench's column walks cost on the same host.** Run 4's sequential 2mm took 2.49 s
+  for 7.9e8 + 8.6e8 iterations that walk `B[k][j]` and `C[k][j]`, about 1.5 ns each. At 8.155 ns the
+  model would charge it 13.5 s.
+- **The cause is the benchmark's row length.** With 1024 doubles (8 KiB), every line of a column
+  falls in the same few cache sets, so the walk measures set-conflict misses. On the M4, the walk took
+  1.90 / 0.62 ns (one thread / all) with rows of 1024 doubles. With rows of 900, 1000, 1100 or 1200
+  doubles it took 0.93 to 1.10 / 0.17 to 0.18 ns.
+- **Fix:** `CW_NJ` is now 1000, so each row is 8000 B. This is still above the 4 KiB rule.
+  `calibrate.ipynb` was regenerated, and Kaggle has to run it again.
+- **Known gap:** power-of-two row lengths really do run this slowly. The model prices every column
+  walk at the typical cost and has no term for set conflicts. PolyBench's LARGE sizes have no
+  power-of-two rows.

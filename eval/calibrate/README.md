@@ -54,8 +54,11 @@ people; the tool doesn't read them. A machine flag given on the command line
 - **Startup costs** are the median of 7 fresh processes, minus the cost of
   the same construct once the runtime is up.
 - **Column walks** (`strided_access_ns`, `strided_access_all_ns`) are gemm's
-  i-j-k order over 1024 x 2048 doubles: `B[k][j]` moves a row (8 KiB) per
-  iteration of k, so every access is a new cache line. The time per
+  i-j-k order over 2048 x 1000 doubles: `B[k][j]` moves a row (8000 B) per
+  iteration of k, so every access is a new cache line. The row length is not
+  a power of two: rows of 1024 doubles put a whole column in a few cache
+  sets and measure set conflicts, several times slower than PolyBench's
+  column walks. The time per
   iteration, its 9 ops included, best of 3 after a warm-up, on one thread
   and on all threads (total time / total iterations). `p05tool` prices a
   loop with N such accesses at no less than N times this (`-strided`).

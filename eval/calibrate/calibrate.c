@@ -68,14 +68,19 @@ void ops_kernel(double *out, const double *in, long n) {
 }
 
 // Phase 3.2: the column walk. k innermost, so B[k * nj + j] moves nj
-// elements (8 KiB) per iteration: every access a new cache line, and on
-// 4 KiB pages a new page. B's 2048 lines per j (128 KiB) are reused by the
-// next 7 j, so this is mostly line and TLB misses, not DRAM. C may alias A
+// elements (8000 B) per iteration: every access a new cache line, and
+// nearly always a new 4 KiB page. B's 2048 lines per j (128 KiB) are
+// reused by the next 7 j, so this is mostly line and TLB misses, not DRAM.
+// nj is not a power of two on purpose: with 1024 (8 KiB rows) every line
+// of a column falls in the same few cache sets, and the walk measured 5x
+// slower on Kaggle's host (8.2 ns) than PolyBench's 2mm ran there (1.5 ns
+// per iteration, rows of 900 and 1200 doubles); 2x on the M4. The model
+// has no term for such set conflicts (NOTES 2026-11-29). C may alias A
 // and B, so C[i][j] is reloaded and stored every k: a dependence chain,
 // as in PolyBench's kernels (none restrict). The time per iteration, its
 // 9 ops included, is what the model charges such an access
 // (strided_access_ns); it holds for strides of a page or more.
-#define CW_NJ 1024
+#define CW_NJ 1000
 #define CW_NK 2048
 void colwalk(double *C, const double *A, const double *B, long ni) {
   for (long i = 0; i < ni; i++)
