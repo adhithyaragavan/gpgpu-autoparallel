@@ -3997,3 +3997,33 @@ The PolyBench notebook now takes `--machine` (default kaggle-t4) and its host ce
 `nproc` differs from the model's thread count (Kaggle gave 2 threads in run 1, 4 in runs 2-3).
 Gated LARGE rewrites: 73 GPU and 73 CPU pragmas (with colab-t4: 80 GPU, few CPU). MINI smoke
 in Docker (p05, naive, ieee): correct.
+
+## 2026-11-28 — Phase 3.2 fourth T4 run (`machine/kaggle-t4.json`, 3fcf7f0)
+
+`eval/polybench/results/t4-large-4.csv` (Kaggle T4, 4 host threads, matching the model). All 184
+rows ran (no naive timeouts any more: syrk/syr2k naive now launch 2 kernels, not 1.2M).
+
+| variant | geomean vs seq | run 3 | run 2 |
+|---|---|---|---|
+| seq-mp | 0.97x | 0.96 | 0.96 |
+| p05 (gated) | **1.32x** (15 faster, 9 slower) | 0.93 | 1.12 |
+| p05-warm | 1.33x | 0.97 | 1.16 |
+| p05-naive | 0.71x | 0.51 | 0.50 |
+| best of seq/p05/naive per kernel | 1.64x | | |
+
+- **Gated now uses host threads well** (gemm 2.86x, gesummv 3.06, jacobi-2d 2.72, heat-3d 2.39,
+  adi 2.04, fdtd-2d 2.04, correlation 1.94, mvt 1.93) and the millisecond kernels lose less
+  (durbin 0.98, jacobi-1d 0.69).
+- **But gated launched 0 GPU kernels**, and 2mm (0.61x) and 3mm (0.44x) lost their GPU wins (run 3:
+  2.54x, 3.26x; naive 2.94x, 3.61x). Their GPU guard (e.g. 2mm:89 `ni*(nj + 4*nj*nk) - 362299 >=
+  2^32`) is false at LARGE (3.2e9), and the CPU loop it falls back to runs slower than
+  sequential. The model prices the host at its peak rate (3 cores x 13.4 GFLOP/s), but this loop
+  nest walks B[k][j] down columns and runs at about 1 GFLOP/s sequentially; the GPU guard also
+  rounds up to a power of two. Where naive beats gated: 2mm, 3mm, correlation, covariance, mvt,
+  symm, trmm, syr2k, syrk.
+- **ludcmp still differs with `-Kieee -Mnofma`** (p05-ieee 2.78e-9); lu is exact. With clang at
+  LARGE (Mac, 4 threads) the same gated rewrite is bit-identical. ludcmp's j-loop accumulates
+  into a scalar (`w -= A[i][k] * A[k][j]`, a reduction the compiler may vectorize), lu's into
+  A[i][j] in memory. Suspect: nvc reassociates that reduction (its `-Mvect` default allows
+  associativity changes) in one build and not the other. Unverified; P05 itself doesn't reorder:
+  each j runs on one thread, k in order.
