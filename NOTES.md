@@ -4113,3 +4113,35 @@ The Kaggle calibration (2026-11-28 notebook, 56c0b06) gave `strided_access_ns` 8
 - **Known gap:** power-of-two row lengths really do run this slowly. The model prices every column
   walk at the typical cost and has no term for set conflicts. PolyBench's LARGE sizes have no
   power-of-two rows.
+
+## 2026-11-30 — Phase 3.2: the column-walk sweep on Kaggle (5c79825)
+
+With rows of 1000 doubles, the second Kaggle calibration measured 9.18 / 5.5 ns (one thread / all), so
+row length did not explain it. `eval/colab/colwalk_sweep.ipynb` timed the walk over column lengths.
+The raw output is in `eval/colab/results/colwalk_sweep-kaggle-2026-11-30.txt`.
+
+Host: Xeon @ 2.00 GHz, 2 cores / 4 threads, 32 KiB L1d and 1 MiB L2 per core, 4 KiB pages, THP madvise.
+Times are ns per iteration at -O2. -O3 is within 10%, and nvc only unrolls these loops, at both levels.
+
+| column length | 256 | 512 | 1024 | 1536 | 2048 | 3072 |
+|---|---|---|---|---|---|---|
+| one thread, rows of 1000 | 1.38 | 1.43 | 2.85 | 6.10 | 8.68 | 9.83 |
+| 4 threads, rows of 1000 | 0.39 | 1.11 | **4.21** | 5.61 | 5.71 | 5.59 |
+| one thread, rows of 1024 | 2.89 | 3.09 | 3.11 | 3.33 | 10.09 | 9.86 |
+| one thread, local accumulator, rows of 1000 | 0.65 | 0.83 | 3.03 | 6.45 | 9.15 | 10.42 |
+
+- **Column length decides the cost.** A walk touches one line per row, and the next 7 j reuse those
+  lines. Up to 512 rows (32 KiB) they stay in L1, at about 1.4 ns. Around 1024 rows they come from
+  L2, at about 3 ns. From 1536 rows it climbs to 9-10 ns. L2 still holds the lines there, so this
+  is most likely the TLB: one page per row. The calibration's 2048-row walk measured that last
+  regime.
+- **Rows of 1024 doubles** stay at about 3 ns up to 1536 rows, which is L1 set conflicts. They
+  reach the same cliff at 2048. The store-load chain doesn't matter past 512 rows.
+- **On this host, more threads can be slower than one.** At 1024 rows, 4 threads (2 cores
+  hyperthreaded, sharing L1/L2) take 4.2 ns per iteration in total against 2.85 ns on one thread.
+  This is consistent with run 4: gated 2mm ran its CPU loop at 0.61x sequential. From 1536 rows,
+  4 threads are about 1.6x faster than one.
+- **Not explained:** 2mm's own loop (900 x 1100) costs 1.4 ns, the L1 level, although its
+  1100-row column should be in the 3 ns regime. It matches run 4's sequential 2mm, at about 1.5 ns.
+- Not merged: neither 9.18 / 5.5 nor any other single pair fits every column length.
+  Proposal pending.

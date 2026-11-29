@@ -1,0 +1,100 @@
+# eval/colab/colwalk_sweep.ipynb on Kaggle (GPU T4 x2 session), 2026-11-30, P05 5c79825.
+# ns per iteration, best of 3 after a warm-up. walk/acc: one thread; par: 4 threads,
+# total time / total iterations. Columns: kind, row length NJ (doubles), column length NK.
+nvc 26.11-0 64-bit target on x86-64 Linux -tp skylake-avx512
+4
+model name    : Intel(R) Xeon(R) CPU @ 2.00GHz
+L1d cache:                               64 KiB (2 instances)
+L1i cache:                               64 KiB (2 instances)
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                38.5 MiB (1 instance)
+page 4096
+thp always [madvise] never
+== nvc -O2: what it did to walk_1000_2048, acc_1000_2048, k2mm
+walk_1000_2048:
+     68, Loop unrolled 2 times
+         FMA (fused multiply-add) instruction(s) generated
+acc_1000_2048:
+     68, FMA (fused multiply-add) instruction(s) generated
+k2mm:
+     97, Loop unrolled 2 times
+         FMA (fused multiply-add) instruction(s) generated
+     98, FMA (fused multiply-add) instruction(s) generated
+== nvc -O2, OMP_NUM_THREADS=4
+threads 4
+walk  1000   256  1.382 ns
+walk  1000   512  1.431 ns
+walk  1000  1024  2.853 ns
+walk  1000  1536  6.097 ns
+walk  1000  2048  8.679 ns
+walk  1000  3072  9.829 ns
+walk  1024   256  2.889 ns
+walk  1024   512  3.088 ns
+walk  1024  1024  3.107 ns
+walk  1024  1536  3.330 ns
+walk  1024  2048  10.090 ns
+walk  1024  3072  9.855 ns
+acc   1000   256  0.654 ns
+acc   1000   512  0.825 ns
+acc   1000  1024  3.025 ns
+acc   1000  1536  6.447 ns
+acc   1000  2048  9.148 ns
+acc   1000  3072  10.424 ns
+acc   1024   256  2.874 ns
+acc   1024   512  2.811 ns
+acc   1024  1024  2.929 ns
+acc   1024  1536  3.110 ns
+acc   1024  2048  10.878 ns
+acc   1024  3072  11.512 ns
+par   1000   256  0.393 ns
+par   1000   512  1.111 ns
+par   1000  1024  4.210 ns
+par   1000  1536  5.605 ns
+par   1000  2048  5.712 ns
+par   1000  3072  5.594 ns
+par   1024   256  1.030 ns
+par   1024   512  1.090 ns
+par   1024  1024  2.134 ns
+par   1024  1536  5.737 ns
+par   1024  2048  5.637 ns
+par   1024  3072  5.098 ns
+2mm    900  1100  1.412 ns
+== nvc -O3 (same notes as -O2)
+threads 4
+walk  1000   256  1.391 ns
+walk  1000   512  1.472 ns
+walk  1000  1024  3.168 ns
+walk  1000  1536  6.291 ns
+walk  1000  2048  8.663 ns
+walk  1000  3072  10.090 ns
+walk  1024   256  2.893 ns
+walk  1024   512  3.194 ns
+walk  1024  1024  3.368 ns
+walk  1024  1536  3.492 ns
+walk  1024  2048  10.447 ns
+walk  1024  3072  10.115 ns
+acc   1000   256  0.689 ns
+acc   1000   512  0.888 ns
+acc   1000  1024  3.382 ns
+acc   1000  1536  6.859 ns
+acc   1000  2048  9.287 ns
+acc   1000  3072  10.190 ns
+acc   1024   256  2.930 ns
+acc   1024   512  3.171 ns
+acc   1024  1024  3.371 ns
+acc   1024  1536  3.285 ns
+acc   1024  2048  11.154 ns
+acc   1024  3072  10.613 ns
+par   1000   256  0.374 ns
+par   1000   512  1.042 ns
+par   1000  1024  4.073 ns
+par   1000  1536  5.619 ns
+par   1000  2048  5.789 ns
+par   1000  3072  4.982 ns
+par   1024   256  0.846 ns
+par   1024   512  0.880 ns
+par   1024  1024  2.131 ns
+par   1024  1536  5.212 ns
+par   1024  2048  5.287 ns
+par   1024  3072  5.054 ns
+2mm    900  1100  1.384 ns
