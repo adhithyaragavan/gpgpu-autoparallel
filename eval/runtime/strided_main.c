@@ -22,6 +22,15 @@ static void fill(void) {
   for (int c = 0; c < 3; c++)
     for (int i = 0; i < 4096; i++) S3[c][i] = (c + i) % 9;
 }
+// s_param's arrays, filled and dumped only around it (C is the one written).
+static void fillq(void) {
+  for (int i = 0; i < 4096; i++)
+    for (int j = 0; j < 520; j++) Tq[i][j] = (i + 3 * j) % 11 * 0.5;
+  for (int i = 0; i < 1100; i++)
+    for (int j = 0; j < 600; j++)
+      Bq[i][j] = (i + j) % 7 * 0.5, Aq[j][i] = (i * j) % 5 * 0.25,
+      Cq[j][i % 600] = (i - j) % 3;
+}
 static void dump(void) {
   fwrite(A, sizeof A, 1, out); fwrite(B, sizeof B, 1, out);
   fwrite(C, sizeof C, 1, out); fwrite(x, sizeof x, 1, out);
@@ -58,6 +67,11 @@ int main(int argc, char **argv) {
     fill(); s_dup(n); dump();
     fill(); s_lower(n, n); dump();
     fill(); s_lower(n, 7); dump();
+    fillq(); s_param(n, Cq, Aq, Bq); fwrite(Cq, sizeof Cq, 1, out);
+    fillq(); s_two(n, n); fwrite(Cq, sizeof Cq, 1, out);
+    fillq(); s_two(n > 0 ? n - 1 : 0, 1100 - n); fwrite(Cq, sizeof Cq, 1, out);
+    fillq(); s_step(); fwrite(Cq, sizeof Cq, 1, out);
+    fill(); s_mixed(); dump();
   }
   fclose(out);
   return 0;

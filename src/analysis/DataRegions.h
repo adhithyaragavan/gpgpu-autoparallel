@@ -153,6 +153,11 @@ struct RegionPlan {
   /// execution at the machine's measured column-walk cost. Empty without a
   /// plan (-maps=bound).
   llvm::DenseSet<const clang::Expr *> Strided;
+  /// Phase 3.2: for each of Strided, the rows its walk covers -- the
+  /// innermost loop's constant trip count, else the declared extent of the
+  /// dimension it walks (over the coefficient); -1 when neither is known.
+  /// A column-length table in the -machine file prices by it.
+  llvm::DenseMap<const clang::Expr *, double> StridedRows;
 };
 
 /// Phase 3.2: is -strided on (the default)?
@@ -184,8 +189,8 @@ public:
   RegionPlan plan(const LoopInfo &LI, const LoopAccesses &A,
                   const clang::FunctionDecl *F);
 
-  /// Phase 3.2: RegionPlan::Strided for A.
-  llvm::DenseSet<const clang::Expr *> stridedAccesses(const LoopAccesses &A) const;
+  /// Phase 3.2: RegionPlan::Strided and StridedRows for A, into P.
+  void stridedAccesses(const LoopAccesses &A, RegionPlan &P) const;
 
 private:
   clang::ASTContext &Ctx;

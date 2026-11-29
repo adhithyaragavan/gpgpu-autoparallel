@@ -24,8 +24,11 @@ is private, so the notebook carries them).
         "single_core_dram_share": 0.905,   // triad, one thread / all threads
         "thread_start_us": 23.7,           // an empty `parallel for`, runtime up
         "runtime_init_us": 48.3,           // first `parallel` in a process, minus the above
-        "strided_access_ns": 1.32,         // optional: one column-walk iteration, one thread
-        "strided_access_all_ns": 0.42      // optional: the same, all threads together
+        "strided_access_ns": [[256, 1.38], ..., [3072, 9.83]],
+                                           // optional: one column-walk iteration by the
+                                           // rows the walk covers, one thread
+        "strided_access_all_ns": [[256, 0.39], ..., [3072, 5.59]]
+                                           // optional: the same, all threads together
       },
       "gpu": {                             // leave out: no GPU, offload never chosen
         "kernel_launch_us": ...,           // an empty kernel, device up
@@ -39,6 +42,8 @@ is private, so the notebook carries them).
 
 Every field of a section is required, except the two `strided_` keys (Phase
 3.2: without them, column walks aren't priced), and unknown keys are errors.
+The `strided_` keys are both tables of `[rows, ns]` (rows increasing) or both
+plain numbers (one cost at every length: older files).
 `measured`, `host`, `device`, `compiler`, `notes` and `raw` are for
 people; the tool doesn't read them. A machine flag given on the command line
 (`-thread-start-us=...`) overrides the file.
@@ -54,14 +59,19 @@ people; the tool doesn't read them. A machine flag given on the command line
 - **Startup costs** are the median of 7 fresh processes, minus the cost of
   the same construct once the runtime is up.
 - **Column walks** (`strided_access_ns`, `strided_access_all_ns`) are gemm's
-  i-j-k order over 2048 x 1000 doubles: `B[k][j]` moves a row (8000 B) per
-  iteration of k, so every access is a new cache line. The row length is not
-  a power of two: rows of 1024 doubles put a whole column in a few cache
-  sets and measure set conflicts, several times slower than PolyBench's
-  column walks. The time per
+  i-j-k order with rows of 1000 doubles: `B[k][j]` moves a row (8000 B) per
+  iteration of k, so every access is a new cache line. One walk per column
+  length (256 to 3072 rows), because the cost depends on it: on Kaggle's
+  host 1.4 ns up to 512 rows (the lines stay in L1), 3 ns at 1024 (L2),
+  9-10 ns from 1536 (a page per row, beyond the TLB). NOTES 2026-11-30.
+  The row length is not a power of two: rows of 1024 doubles put a whole
+  column in a few cache sets and measure set conflicts. The time per
   iteration, its 9 ops included, best of 3 after a warm-up, on one thread
   and on all threads (total time / total iterations). `p05tool` prices a
-  loop with N such accesses at no less than N times this (`-strided`).
+  loop with N such accesses at no less than N times the table's value at
+  each walk's rows (`-strided`): the innermost loop's constant trip count,
+  else the walked dimension's declared extent, else the longest entry;
+  interpolated linearly, clamped at the ends.
 - **`cores`** is how many single threads all the threads together are
   worth. On the M4, `schedule(static)` gives the efficiency cores equal
   chunks, so 10 threads are worth about 4.

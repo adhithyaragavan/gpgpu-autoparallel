@@ -4145,3 +4145,45 @@ Times are ns per iteration at -O2. -O3 is within 10%, and nvc only unrolls these
   1100-row column should be in the 3 ns regime. It matches run 4's sequential 2mm, at about 1.5 ns.
 - Not merged: neither 9.18 / 5.5 nor any other single pair fits every column length.
   Proposal pending.
+
+## 2026-11-30 — Phase 3.2: column-walk costs by column length (tables)
+
+Following the sweep (entry above), the user chose a table over a single cost at 1024 rows.
+- **Machine file:** `strided_access_ns` and `strided_access_all_ns` may be `[[rows, ns], ...]` tables
+  (rows increasing, ns > 0). Either both are tables or both are numbers. Plain numbers keep today's
+  pricing, and with no keys nothing changes. Ablation against c4b81af: 0 differences in 130 runs, with
+  no keys and with number keys. `calibrate.c` measures rows 256 to 3072 (rows of 1000 doubles), and
+  `calibrate.py` writes the tables.
+- **Column length of each strided access** (`RegionPlan::StridedRows`), chosen in this order:
+  1. the innermost loop's constant trip count, when every loop with that counter agrees;
+  2. else its constant range;
+  3. else the walked dimension's declared extent divided by the coefficient, including a parameter
+     declared `double B[1100][900]` (the original type; PolyBench's kernels);
+  4. else unknown, priced as the longest entry.
+  Costs interpolate linearly and clamp at the table's ends.
+- **Pricing:** with concrete work, the cost is averaged over the accesses, weighted by count. With
+  symbolic work it is the costliest leading term per op, sum of count x ns over Work[K], divided by
+  Rho, so `Rho x cost` is the right maximum.
+- **PolyBench LARGE** with the Kaggle sweep: every strided loop has a known length.
+
+  | rows | kernels | ns (one thread / all) |
+  |---|---|---|
+  | 900–1200 | 2mm, 3mm, symm, syrk, syr2k, trmm, gramschmidt, adi | 2.5–4.0 / 3.5–4.7 |
+  | 1400 | covariance, correlation | 5.2 / 5.2 |
+  | 2000 | lu, ludcmp, mvt, gemver | 8.4 / 5.7 |
+  | 4096 | deriche | 9.8 / 5.6 |
+
+  Where all threads cost more than one, threading such a loop is priced as a loss, and the GPU
+  guard falls (2mm:89: 2^26 ops, against 2^32 in run 4; LARGE has 3.2e9).
+- **Review** (separate agent) found nothing serious. Fixed:
+  - a stepped loop (`k += 8`) was priced by its range, not its trip count;
+  - with symbolic work, the average was weighted over all leading terms, while Rho takes the maximum
+    term.
+  The fixture gained tests for both.
+- **Known limits:**
+  - The declared extent is an upper bound. Triangular walks (`k < j`) and a run-time n below the
+    declared size are over-priced.
+  - Power-of-two rows (set conflicts) aren't modelled.
+  - 2mm's own loop measured 1.4 ns against the table's 3.3 at 1100 rows (entry above).
+- New fixtures in `tests/strided.c`: s_param, s_mixed, s_two and s_step. New machine files in
+  `tests/Inputs`: `strided_table.json`, plus three invalid ones. CI runs gated with the table.

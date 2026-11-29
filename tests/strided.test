@@ -72,3 +72,34 @@ RUN: not %p05 %S/strided.c -machine=%S/Inputs/bad_strided.json -- %cflags 2>&1 |
 BAD: "cpu" needs a number "strided_access_ns"
 RUN: not %p05 %S/strided.c -machine=%S/Inputs/half_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=HALF %s
 HALF: "cpu" needs both strided_ keys, or neither
+
+# Column-length tables (the Kaggle sweep): each walk costs the table's value
+# at the rows it covers -- the constant run (512), a parameter's declared
+# rows (1100, interpolated: 2.853 + (6.097 - 2.853) * 76/512), unknown
+# (the longest entry), and a loop with walks of 100 and 512 rows (below the
+# table: its first entry), averaged by how often each runs.
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided_table.json -- %cflags | FileCheck --check-prefix=TABLE %s
+TABLE-LABEL: strided.c:30:3
+TABLE: strided: {{.*}} per op in the work's leading term; columns of 512 rows; each costs at least 1.431 ns on one thread, 1.111 ns all threads together
+TABLE-LABEL: strided.c:129:3
+TABLE: strided: {{.*}}, 512/iteration; columns of 512 rows; each costs at least 1.431 ns
+TABLE-LABEL: strided.c:252:3
+TABLE: strided: {{.*}}; columns of unknown rows; each costs at least 9.829 ns on one thread, 5.594 ns all threads together
+TABLE-LABEL: strided.c:534:3
+TABLE: strided: {{.*}}; columns of 1100 rows; each costs at least 3.335 ns on one thread, 4.417 ns all threads together
+TABLE-LABEL: strided.c:592:3
+TABLE: strided: {{.*}}, 612/iteration; columns of 100, 512 rows; each costs at least 1.423 ns on one thread, 0.994 ns all threads together
+# Symbolic, two lengths in two leading terms (600 rows under m, 2 ops; 1100
+# under p, 3 ops): the costliest term per op, max(1.675/2, 3.335/3) ns,
+# over Rho 0.5. And a stepped walk: 512 rows (its trips), not 4096.
+TABLE-LABEL: strided.c:649:3
+TABLE: strided: {{.*}}(1 * (double)(m) + 1 * (double)(p))/iteration, 0.500 per op in the work's leading term; columns of 600, 1100 rows; each costs at least 2.223 ns on one thread, 2.945 ns all threads together
+TABLE-LABEL: strided.c:703:3
+TABLE: strided: {{.*}}, 512/iteration; columns of 512 rows; each costs at least 1.431 ns
+
+# Tables come in pairs (not one table and one number), rows increasing, not empty.
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/mixed_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=MIXED %s
+MIXED: strided_ keys must both be numbers or both {{.*}} tables
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/unsorted_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=TBAD %s
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/empty_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=TBAD %s
+TBAD: "cpu.strided_access_ns" must be {{.*}}: rows positive integers, increasing; ns positive

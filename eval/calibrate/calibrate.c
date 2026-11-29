@@ -8,9 +8,11 @@
 //         ops1 / opsN         ops/s as p05tool counts them, 1 thread / all, G/s
 //         first / first_if0   this process's first `parallel` (if(0)), us
 //         region              an empty `parallel for` once the runtime is up, us
-//         strided1 / stridedN ns per iteration of a column walk (gemm's i-j-k
-//                             order: B[k][j] moves a row per k), 1 thread /
-//                             all threads together (Phase 3.2)
+//         strided1 / stridedN <rows>
+//                             ns per iteration of a column walk over that
+//                             many rows (gemm's i-j-k order: B[k][j] moves a
+//                             row per k), 1 thread / all threads together
+//                             (Phase 3.2); strided_rows lists the lengths
 // Device (built with -DP05_TARGET):
 //         tfirst              this process's first `target`, us
 //         tlaunch             an empty kernel once the device is up, us
@@ -69,33 +71,46 @@ void ops_kernel(double *out, const double *in, long n) {
 
 // Phase 3.2: the column walk. k innermost, so B[k * nj + j] moves nj
 // elements (8000 B) per iteration: every access a new cache line, and
-// nearly always a new 4 KiB page. B's 2048 lines per j (128 KiB) are
-// reused by the next 7 j, so this is mostly line and TLB misses, not DRAM.
-// nj is not a power of two on purpose: with 1024 (8 KiB rows) every line
-// of a column falls in the same few cache sets, and the walk measured 5x
-// slower on Kaggle's host (8.2 ns) than PolyBench's 2mm ran there (1.5 ns
-// per iteration, rows of 900 and 1200 doubles); 2x on the M4. The model
-// has no term for such set conflicts (NOTES 2026-11-29). C may alias A
-// and B, so C[i][j] is reloaded and stored every k: a dependence chain,
-// as in PolyBench's kernels (none restrict). The time per iteration, its
-// 9 ops included, is what the model charges such an access
-// (strided_access_ns); it holds for strides of a page or more.
+// nearly always a new 4 KiB page. The next 7 j reuse a walk's lines, so
+// its cost depends on how many rows it covers (NOTES 2026-11-30, Kaggle's
+// host): up to 512 rows (32 KiB of lines) they stay in L1, about 1.4 ns;
+// at 1024 in L2, 3 ns; from 1536 rows the TLB no longer holds a page per
+// row, 9-10 ns. Hence one walk per column length CW_ROWS, and the machine
+// file holds tables. nj is not a power of two on purpose: rows of 1024
+// doubles put a column's lines in a few cache sets (L2-speed walks from
+// 256 rows), which the model has no term for. C may alias A and B, so
+// C[i][j] is reloaded and stored every k: a dependence chain, as in
+// PolyBench's kernels (none restrict). The time per iteration, its 9 ops
+// included, is what the model charges such an access (strided_access_ns);
+// it holds for strides of a page or more.
 #define CW_NJ 1000
-#define CW_NK 2048
-void colwalk(double *C, const double *A, const double *B, long ni) {
-  for (long i = 0; i < ni; i++)
-    for (long j = 0; j < CW_NJ; j++)
-      for (long k = 0; k < CW_NK; k++)
-        C[i * CW_NJ + j] += A[i * CW_NK + k] * B[k * CW_NJ + j];
-}
+#define CW_WALK(NK)                                                            \
+  void colwalk_##NK(double *C, const double *A, const double *B, long ni) {   \
+    for (long i = 0; i < ni; i++)                                              \
+      for (long j = 0; j < CW_NJ; j++)                                         \
+        for (long k = 0; k < NK; k++)                                          \
+          C[i * CW_NJ + j] += A[i * NK + k] * B[k * CW_NJ + j];                \
+  }                                                                            \
+  static void colwalk_par_##NK(double *C, const double *A, const double *B,   \
+                               long ni) {                                      \
+    _Pragma("omp parallel for schedule(static)")                               \
+    for (long i = 0; i < ni; i++)                                              \
+      for (long j = 0; j < CW_NJ; j++)                                         \
+        for (long k = 0; k < NK; k++)                                          \
+          C[i * CW_NJ + j] += A[i * NK + k] * B[k * CW_NJ + j];                \
+  }
+#define CW_ROWS(X) X(256) X(512) X(1024) X(1536) X(2048) X(3072)
+CW_ROWS(CW_WALK)
 
-static void colwalk_par(double *C, const double *A, const double *B, long ni) {
-#pragma omp parallel for schedule(static)
-  for (long i = 0; i < ni; i++)
-    for (long j = 0; j < CW_NJ; j++)
-      for (long k = 0; k < CW_NK; k++)
-        C[i * CW_NJ + j] += A[i * CW_NK + k] * B[k * CW_NJ + j];
-}
+typedef void (*walk_fn)(double *, const double *, const double *, long);
+static const struct {
+  long rows;
+  walk_fn one, all;
+} walks[] = {
+#define CW_ENTRY(NK) {NK, colwalk_##NK, colwalk_par_##NK},
+    CW_ROWS(CW_ENTRY)
+#undef CW_ENTRY
+};
 
 static void triad_par(double *a, const double *b, const double *c, long n) {
 #pragma omp parallel for schedule(static)
@@ -166,24 +181,32 @@ static double host_ops(int threads) {
   return (double)OPS_PER_ELEM * n / us / 1e3; // G ops/s
 }
 
-static double host_strided(int threads) {
-  // Four rows of i per thread, so every thread walks all of B several times.
-  const long ni = 4L * (threads == 1 ? 1 : omp_get_max_threads());
-  double *A = alloc(ni * CW_NK, 0.5), *B = alloc((long)CW_NK * CW_NJ, 0.25);
+// ns per iteration of the walk over `rows` rows (one of CW_ROWS), on one
+// thread or all; -1 for another length. At least 2e7 iterations, and four
+// rows of i per thread, so every thread walks all of B several times.
+static double host_strided(int threads, long rows) {
+  walk_fn f = NULL;
+  for (unsigned w = 0; w < sizeof walks / sizeof *walks; w++)
+    if (walks[w].rows == rows)
+      f = threads == 1 ? walks[w].one : walks[w].all;
+  if (!f)
+    return -1.0;
+  long ni = 4L * (threads == 1 ? 1 : omp_get_max_threads());
+  if (ni * CW_NJ * rows < 20000000L)
+    ni = 20000000L / (CW_NJ * rows) + 1;
+  double *A = alloc(ni * rows, 0.5), *B = alloc(rows * CW_NJ, 0.25);
   double *C = alloc(ni * CW_NJ, 0.0);
   double b = 1e300;
   for (int r = 0; r < 4; r++) { // the first run warms the pages up
     double t0 = now_us();
-    if (threads == 1)
-      colwalk(C, A, B, ni);
-    else
-      colwalk_par(C, A, B, ni);
+    f(C, A, B, ni);
     double t = now_us() - t0;
     if (r > 0 && t < b)
       b = t;
   }
   sink = C[ni / 2];
-  return b * 1e3 / ((double)ni * CW_NJ * CW_NK); // ns per iteration
+  free(A), free(B), free(C);
+  return b * 1e3 / ((double)ni * CW_NJ * rows); // ns per iteration
 }
 
 // A run-time false, so the compiler can't drop the construct.
@@ -350,10 +373,15 @@ int main(int argc, char **argv) {
     v = first_region(1);
   else if (!strcmp(b, "region"))
     v = empty_region();
-  else if (!strcmp(b, "strided1"))
-    v = host_strided(1);
-  else if (!strcmp(b, "stridedN"))
-    v = host_strided(0);
+  else if (!strcmp(b, "strided1") && argc == 3)
+    v = host_strided(1, atol(argv[2]));
+  else if (!strcmp(b, "stridedN") && argc == 3)
+    v = host_strided(0, atol(argv[2]));
+  else if (!strcmp(b, "strided_rows")) { // the lengths, for calibrate.py
+    for (unsigned w = 0; w < sizeof walks / sizeof *walks; w++)
+      printf("%ld\n", walks[w].rows);
+    return 0;
+  }
   else if (!strcmp(b, "threads"))
     v = omp_get_max_threads();
 #ifdef P05_TARGET

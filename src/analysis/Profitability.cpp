@@ -324,6 +324,8 @@ struct Field {
   unsigned MachineModel::*Uns = nullptr;
   cl::Option *Flag = nullptr;
   bool Optional = false; ///< may be absent (keeps the default)
+  /// Phase 3.2: may instead be a [[rows, ns], ...] table, stored here.
+  std::vector<std::pair<double, double>> MachineModel::*Table = nullptr;
 };
 
 std::vector<Field> cpuFields() {
@@ -338,9 +340,9 @@ std::vector<Field> cpuFields() {
            &FlagThreadStartUs},
           {"runtime_init_us", &MachineModel::CpuInitUs, nullptr, nullptr},
           {"strided_access_ns", &MachineModel::StridedAccessNs, nullptr,
-           nullptr, true},
+           nullptr, true, &MachineModel::StridedRowsNs},
           {"strided_access_all_ns", &MachineModel::StridedAccessAllNs, nullptr,
-           nullptr, true}};
+           nullptr, true, &MachineModel::StridedRowsAllNs}};
 }
 
 std::vector<Field> gpuFields() {
@@ -378,7 +380,39 @@ llvm::Error readSection(const json::Object &O, const char *Name,
   if (Given != 0 && Given != Opt)
     return machineError("\"" + std::string(Name) +
                         "\" needs both strided_ keys, or neither");
+  // Phase 3.2: the optional keys are both numbers or both tables.
+  unsigned Tables = 0;
+  for (const Field &F : Fields)
+    Tables += F.Table && O.getArray(F.Key);
+  if (Tables != 0 && Tables != Given)
+    return machineError("\"" + std::string(Name) +
+                        "\" strided_ keys must both be numbers or both "
+                        "[[rows, ns], ...] tables");
   for (const Field &F : Fields) {
+    if (const json::Array *T = F.Table ? O.getArray(F.Key) : nullptr) {
+      const std::string What =
+          "\"" + std::string(Name) + "." + F.Key +
+          "\" must be [[rows, ns], ...]: rows positive integers, increasing; "
+          "ns positive";
+      std::vector<std::pair<double, double>> Rows;
+      for (const json::Value &E : *T) {
+        const json::Array *P = E.getAsArray();
+        std::optional<double> R = P && P->size() == 2 ? (*P)[0].getAsNumber()
+                                                      : std::nullopt;
+        std::optional<double> N = P && P->size() == 2 ? (*P)[1].getAsNumber()
+                                                      : std::nullopt;
+        if (!R || !N || !std::isfinite(*R) || !std::isfinite(*N) || *R < 1.0 ||
+            *R != std::floor(*R) || *N <= 0.0 ||
+            (!Rows.empty() && *R <= Rows.back().first))
+          return machineError(What);
+        Rows.emplace_back(*R, *N);
+      }
+      if (Rows.empty())
+        return machineError(What);
+      M.*F.Dbl = Rows.back().second;
+      M.*F.Table = std::move(Rows);
+      continue;
+    }
     std::optional<double> V = O.getNumber(F.Key);
     if (!V && F.Optional && !O.get(F.Key))
       continue;
@@ -409,6 +443,22 @@ llvm::Error readSection(const json::Object &O, const char *Name,
 }
 
 } // namespace
+
+double MachineModel::stridedNs(bool All, double Rows) const {
+  const auto &T = All ? StridedRowsAllNs : StridedRowsNs;
+  if (T.empty())
+    return All ? StridedAccessAllNs : StridedAccessNs;
+  if (Rows < 0.0 || Rows >= T.back().first)
+    return T.back().second;
+  if (Rows <= T.front().first)
+    return T.front().second;
+  size_t I = 1;
+  while (T[I].first < Rows)
+    ++I;
+  const auto &[R0, N0] = T[I - 1];
+  const auto &[R1, N1] = T[I];
+  return N0 + (N1 - N0) * (Rows - R0) / (R1 - R0);
+}
 
 llvm::Expected<MachineModel> machineModelFromFlags() {
   MachineModel M;
@@ -866,8 +916,12 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
   // with symbolic work, Rho per op from the leading term). Each costs at
   // least the machine's column-walk time: the targets' times become
   // max(ops, bytes, accesses * that).
-  const double StrSeq = Machine.StridedAccessNs * 1e-3;    // us
-  const double StrAll = Machine.StridedAccessAllNs * 1e-3; // us
+  // With column-length tables (StridedRowsNs), each access costs the
+  // table's value at its rows (RegionPlan::StridedRows); StrSeq/StrAll are
+  // then the average over the accesses, weighted by how often each runs
+  // (in the leading terms, with symbolic work).
+  double StrSeq = Machine.StridedAccessNs * 1e-3; // us
+  double StrAll = Machine.StridedAccessAllNs * 1e-3; // us
   double StridedIter = 0.0, Rho = 0.0;
   if (Plan && !Plan->Strided.empty() && StrSeq > 0.0 && StrAll > 0.0) {
     static const llvm::DenseMap<const ForStmt *, TripFactor> NoTrips;
@@ -876,20 +930,84 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
                    [](const FunctionDecl *) { return 0.0; }, SW, {}, 1.0,
                    &Plan->Strided);
     SC.TraverseStmt(const_cast<Stmt *>(LI.Loop->getBody()));
+    // The work's leading terms (most factors): what dominates at the
+    // sizes a guard decides. Strided accesses only in lower terms (once
+    // per outer iteration, around an inner loop) are amortized: Rho 0.
+    size_t Lead = 0;
+    for (const auto &[K, C] : Work)
+      Lead = std::max(Lead, K.size());
+    auto IsLead = [&](const std::vector<std::string> &K) {
+      if (!SymWork)
+        return true;
+      auto It = Work.find(K);
+      return K.size() == Lead && It != Work.end() && It->second > 0.0;
+    };
     if (!SymWork) {
       for (const auto &[K, C] : SW)
         StridedIter += C;
     } else {
-      // The work's leading terms (most factors): what dominates at the
-      // sizes a guard decides. Strided accesses only in lower terms (once
-      // per outer iteration, around an inner loop) are amortized: Rho 0.
-      size_t Lead = 0;
-      for (const auto &[K, C] : Work)
-        Lead = std::max(Lead, K.size());
       for (const auto &[K, C] : Work)
         if (K.size() == Lead && C > 0.0)
           if (auto It = SW.find(K); It != SW.end())
             Rho = std::max(Rho, It->second / C);
+    }
+    std::string RowsText;
+    double SeqNs = Machine.StridedAccessNs, AllNs = Machine.StridedAccessAllNs;
+    const bool Tables = !Machine.StridedRowsNs.empty();
+    if (Tables && (StridedIter > 0.0 || Rho > 0.0)) {
+      // One count per column length, in order (-1, unknown, first).
+      std::map<double, llvm::DenseSet<const Expr *>> ByRows;
+      for (const Expr *E : Plan->Strided) {
+        auto It = Plan->StridedRows.find(E);
+        ByRows[It == Plan->StridedRows.end() ? -1.0 : It->second].insert(E);
+      }
+      // Per term of the work: the walks' ns, so that with symbolic work
+      // the average matches Rho (the most walks per op over the leading
+      // terms): max over K of sum_g SW_g[K] * ns_g / Work[K], over Rho.
+      std::map<std::vector<std::string>, double> KSeq, KAll;
+      double W = 0.0, WSeq = 0.0, WAll = 0.0;
+      for (const auto &[R, Set] : ByRows) {
+        WorkPoly G;
+        WorkCounter GC(LoopOf, SymWork ? Plan->InnerTrips : NoTrips,
+                       [](const FunctionDecl *) { return 0.0; }, G, {}, 1.0,
+                       &Set);
+        GC.TraverseStmt(const_cast<Stmt *>(LI.Loop->getBody()));
+        double N = 0.0;
+        const double CSeq = Machine.stridedNs(false, R),
+                     CAll = Machine.stridedNs(true, R);
+        for (const auto &[K, C] : G)
+          if (IsLead(K)) {
+            N += C;
+            KSeq[K] += C * CSeq;
+            KAll[K] += C * CAll;
+          }
+        if (N <= 0.0)
+          continue;
+        W += N;
+        WSeq += N * CSeq;
+        WAll += N * CAll;
+        RowsText += std::string(RowsText.empty() ? "" : ", ") +
+                    (R < 0.0 ? std::string("unknown") : fmtNum(R));
+      }
+      if (W > 0.0 && SymWork && Rho > 0.0) {
+        double MSeq = 0.0, MAll = 0.0;
+        for (const auto &[K, C] : Work)
+          if (K.size() == Lead && C > 0.0) {
+            if (auto It = KSeq.find(K); It != KSeq.end())
+              MSeq = std::max(MSeq, It->second / C);
+            if (auto It = KAll.find(K); It != KAll.end())
+              MAll = std::max(MAll, It->second / C);
+          }
+        WSeq = MSeq / Rho;
+        WAll = MAll / Rho;
+        W = 1.0;
+      }
+      if (W > 0.0) {
+        SeqNs = WSeq / W;
+        AllNs = WAll / W;
+        StrSeq = SeqNs * 1e-3;
+        StrAll = AllNs * 1e-3;
+      }
     }
     if (StridedIter > 0.0 || Rho > 0.0)
       V.Reasons.push_back(
@@ -897,8 +1015,10 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
           (SymWork ? polyText(SW) + "/iteration, " + fmtNum(Rho) +
                          " per op in the work's leading term"
                    : fmtNum(StridedIter) + "/iteration") +
-          "; each costs at least " + fmtNum(Machine.StridedAccessNs) +
-          " ns on one thread, " + fmtNum(Machine.StridedAccessAllNs) +
+          (RowsText.empty() ? std::string()
+                            : "; columns of " + RowsText + " rows") +
+          "; each costs at least " + fmtNum(SeqNs) +
+          " ns on one thread, " + fmtNum(AllNs) +
           " ns all threads together");
   }
   V.Reasons.push_back(

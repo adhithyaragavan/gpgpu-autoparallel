@@ -222,6 +222,17 @@ struct MachineModel {
   /// defaults, and machine files without the optional keys).
   double StridedAccessNs = 0.0;
   double StridedAccessAllNs = 0.0;
+  /// The same as tables of (column length in rows, ns), rows increasing,
+  /// when the machine file gives them as [[rows, ns], ...]: the cost
+  /// depends on how many rows a walk covers (cache, then TLB reach; NOTES
+  /// 2026-11-30). Then StridedAccess[All]Ns hold the longest entry's ns.
+  /// Empty for plain numbers, which hold at any length.
+  std::vector<std::pair<double, double>> StridedRowsNs, StridedRowsAllNs;
+
+  /// Phase 3.2: the column-walk cost in ns for a walk over Rows rows (-1:
+  /// unknown, priced as the longest entry), on one thread or all:
+  /// interpolated linearly in the table, clamped at its ends.
+  double stridedNs(bool All, double Rows) const;
 
   /// False for a machine file with no "gpu" section (a host without a
   /// device): the cost model never chooses GPU offload.

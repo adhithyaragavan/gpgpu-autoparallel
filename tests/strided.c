@@ -1,5 +1,5 @@
 // RUN: %p05 %s -- %cflags | FileCheck %s
-// CHECK: Analyzed 30 loop(s).
+// CHECK: Analyzed 41 loop(s).
 // Phase 3.2 (-strided): an access whose address moves a page or more per
 // iteration of the innermost loop around it, over a run of at least 64
 // (B[k][j] under k), costs at least the machine's column-walk time. Only a -machine file with
@@ -503,5 +503,221 @@ void s_lower(int n, int m) {
       for (int q = 0; q < m; q++)
         s += B[p][q];
     x[i] = s;
+  }
+}
+
+// 14. Column-length tables: a parameter declared with its rows (as in
+// PolyBench's kernels) is a pointer, but the walk still covers Bp's 1100
+// rows, though n is symbolic.
+double Cq[600][600], Aq[600][1100], Bq[1100][600];
+void s_param(int n, double Cp[600][600], double Ap[600][1100],
+             double Bp[1100][600]) {
+  // CHECK: strided.c:[[#LOOP30:@LINE+19]]:3{{$}}
+  // CHECK: kind       : VARIABLE_BOUND{{$}}
+  // CHECK: trip count : <not statically known>{{$}}
+  // CHECK: nest       : depth 0, 1 child loop(s), perfect nest{{$}}
+  // CHECK: nest ivs   : i{{$}}
+  // CHECK: accesses   : 3 (3 affine){{$}}
+  // CHECK-NEXT: RW Cp[i][j] : [i][j]{{$}}
+  // CHECK-NEXT: R Ap[i][k] : [i][k]{{$}}
+  // CHECK-NEXT: R Bp[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+  // CHECK: alias      : 'Cp' and 'Ap' may overlap: checked at run time{{$}}
+  // CHECK: alias      : 'Cp' and 'Bp' may overlap: checked at run time{{$}}
+  // CHECK: alias guard: ((__INTPTR_TYPE__)Cp + 8 * ((((__INTPTR_TYPE__)n - 1)) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Ap + 8 * ((0) * 1100 + 0) || (__INTPTR_TYPE__)Ap + 8 * ((((__INTPTR_TYPE__)n - 1)) * 1100 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Cp + 8 * ((0) * 600 + 0)) && ((__INTPTR_TYPE__)Cp + 8 * ((((__INTPTR_TYPE__)n - 1)) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Bp + 8 * ((0) * 600 + 0) || (__INTPTR_TYPE__)Bp + 8 * ((((__INTPTR_TYPE__)n - 1)) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Cp + 8 * ((0) * 600 + 0)){{$}}
+  // CHECK: collapse   : no, the inner loop needs its own run-time alias check{{$}}
+  // CHECK: profitability : GPU_OFFLOAD if ((double)(n) * ((1 * (double)(n) + 3 * (double)(n) * (double)(n)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+  // CHECK: - data/iteration: 23200 B across 3 region(s): Cp (map(tofrom: Cp[0:n][0:600]), 4800 B/elem), Ap (map(to: Ap[0:n][0:1100]), 8800 B/elem), Bp (map(to: Bp[0:n][0:600]), 4800 B/elem){{$}}
+  // CHECK: - map guard: n >= 1{{$}}
+  // CHECK: - GPU behind the run-time overlap check: if (check) the GPU loop, else the original loop{{$}}
+  for (int i = 0; i < n; i++)
+    // CHECK: strided.c:[[#LOOP31:@LINE+19]]:5{{$}}
+    // CHECK: kind       : VARIABLE_BOUND{{$}}
+    // CHECK: trip count : <not statically known>{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP30]]:3, 1 child loop(s), perfect nest{{$}}
+    // CHECK: nest ivs   : i, j{{$}}
+    // CHECK: accesses   : 3 (3 affine){{$}}
+    // CHECK-NEXT: RW Cp[i][j] : [i][j]{{$}}
+    // CHECK-NEXT: R Ap[i][k] : [i][k]{{$}}
+    // CHECK-NEXT: R Bp[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : SAFE{{$}}
+    // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+    // CHECK: alias      : 'Cp' and 'Ap' may overlap: checked at run time{{$}}
+    // CHECK: alias      : 'Cp' and 'Bp' may overlap: checked at run time{{$}}
+    // CHECK: alias guard: ((__INTPTR_TYPE__)Cp + 8 * (((__INTPTR_TYPE__)i) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Ap + 8 * (((__INTPTR_TYPE__)i) * 1100 + 0) || (__INTPTR_TYPE__)Ap + 8 * (((__INTPTR_TYPE__)i) * 1100 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Cp + 8 * (((__INTPTR_TYPE__)i) * 600 + 0)) && ((__INTPTR_TYPE__)Cp + 8 * (((__INTPTR_TYPE__)i) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Bp + 8 * ((0) * 600 + 0) || (__INTPTR_TYPE__)Bp + 8 * ((((__INTPTR_TYPE__)n - 1)) * 600 + ((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)Cp + 8 * (((__INTPTR_TYPE__)i) * 600 + 0)){{$}}
+    // CHECK: collapse   : no, the inner loop is not SAFE on its own{{$}}
+    // CHECK: profitability : GPU_OFFLOAD if ((double)(n) * ((3 * (double)(n)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+    // CHECK: - data/iteration: 4824 B across 3 region(s): Cp (map(tofrom: Cp[i:1][0:600]), 4800 B/elem), Ap (map(to: Ap[i:1][0:1100]), 8800 B/elem), Bp (map(to: Bp[0:n][0:600]), 4800 B/elem){{$}}
+    // CHECK: - map guard: i >= 0 && n >= 1{{$}}
+    // CHECK: - GPU behind the run-time overlap check: if (check) the GPU loop, else the original loop{{$}}
+    for (int j = 0; j < n; j++)
+      // CHECK: strided.c:[[#LOOP32:@LINE+16]]:7{{$}}
+      // CHECK: kind       : VARIABLE_BOUND{{$}}
+      // CHECK: trip count : <not statically known>{{$}}
+      // CHECK: nest       : depth 2, parent [[#LOOP31]]:5, 0 child loop(s){{$}}
+      // CHECK: nest ivs   : i, j, k{{$}}
+      // CHECK: accesses   : 3 (3 affine){{$}}
+      // CHECK-NEXT: RW Cp[i][j] : [i][j]{{$}}
+      // CHECK-NEXT: R Ap[i][k] : [i][k]{{$}}
+      // CHECK-NEXT: R Bp[k][j] : [k][j]{{$}}
+      // CHECK-NEXT: safety     : UNSAFE{{$}}
+      // CHECK: - RW Cp[i][j]: every iteration touches the same element{{$}}
+      // CHECK: rejected   : array-dependence{{$}}
+      // CHECK: deps       : 1 pair(s), 0 independent{{$}}
+      // CHECK: alias      : 'Cp' and 'Ap' may overlap: checked at run time{{$}}
+      // CHECK: alias      : 'Cp' and 'Bp' may overlap: checked at run time{{$}}
+      // CHECK: profitability : SEQUENTIAL{{$}}
+      for (int k = 0; k < n; k++)
+        Cp[i][j] += Ap[i][k] * Bp[k][j];
+}
+
+// 15. Two walks of different lengths in one loop, 100 rows (below the
+// table's first entry) and 512: priced at their average, weighted by how
+// often each runs.
+void s_mixed(void) {
+  // CHECK: strided.c:[[#LOOP33:@LINE+13]]:3{{$}}
+  // CHECK: kind       : CONSTANT_BOUND{{$}}
+  // CHECK: trip count : 512{{$}}
+  // CHECK: nest       : depth 0, 2 child loop(s){{$}}
+  // CHECK: nest ivs   : j{{$}}
+  // CHECK: accesses   : 4 (4 affine){{$}}
+  // CHECK-NEXT: R A[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: R B[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: W x[j] : [j]{{$}}
+  // CHECK-NEXT: W y[j] : [j]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 2 pair(s), 2 independent (2 SIV){{$}}
+  // CHECK: profitability : CPU_PARALLEL{{$}}
+  for (int j = 0; j < N; j++) {
+    double s = 0.0, t = 0.0;
+    // CHECK: strided.c:[[#LOOP34:@LINE+14]]:5{{$}}
+    // CHECK: kind       : CONSTANT_BOUND{{$}}
+    // CHECK: trip count : 100{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP33]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : j, k{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R A[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < 100; k++)
+      s += A[k][j];
+    // CHECK: strided.c:[[#LOOP35:@LINE+14]]:5{{$}}
+    // CHECK: kind       : CONSTANT_BOUND{{$}}
+    // CHECK: trip count : 512{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP33]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : j, k{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R B[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 't' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: t) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < N; k++)
+      t += B[k][j];
+    x[j] = s;
+    y[j] = t;
+  }
+}
+
+// 16. Symbolic work with walks of two lengths, each in its own leading
+// term: Aq's 600 rows under m, Bq's 1100 under p. The cost is weighted per
+// term, as the walks per op are.
+void s_two(int m, int p) {
+  // CHECK: strided.c:[[#LOOP36:@LINE+14]]:3{{$}}
+  // CHECK: kind       : CONSTANT_BOUND{{$}}
+  // CHECK: trip count : 600{{$}}
+  // CHECK: nest       : depth 0, 2 child loop(s){{$}}
+  // CHECK: nest ivs   : j{{$}}
+  // CHECK: accesses   : 4 (4 affine){{$}}
+  // CHECK-NEXT: R Aq[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: R Bq[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: R Bq[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: W Cq[0][j] : [0][j]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+  // CHECK: profitability : GPU_OFFLOAD if (600 * ((1 + 2 * (double)(m) + 3 * (double)(p)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+  // CHECK: - data/iteration: 13608 B across 3 region(s): Aq (map(to: Aq[0:(((((__INTPTR_TYPE__)m - 1) > 599 ? 599 : ((__INTPTR_TYPE__)m - 1))) + 1 > 0 ? ((((__INTPTR_TYPE__)m - 1) > 599 ? 599 : ((__INTPTR_TYPE__)m - 1))) + 1 : 0)][0:1100]), 8800 B/elem), Bq (map(to: Bq[0:(((((__INTPTR_TYPE__)p - 1) > 1099 ? 1099 : ((__INTPTR_TYPE__)p - 1))) + 1 > 0 ? ((((__INTPTR_TYPE__)p - 1) > 1099 ? 1099 : ((__INTPTR_TYPE__)p - 1))) + 1 : 0)][0:600]), 4800 B/elem), Cq (map(tofrom: Cq[0:1][0:600]), 4800 B/elem){{$}}
+  for (int j = 0; j < 600; j++) {
+    double s = 0.0, t = 0.0;
+    // CHECK: strided.c:[[#LOOP37:@LINE+14]]:5{{$}}
+    // CHECK: kind       : VARIABLE_BOUND{{$}}
+    // CHECK: trip count : <not statically known>{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP36]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : j, k{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R Aq[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < m; k++)
+      s += Aq[k][j];
+    // CHECK: strided.c:[[#LOOP38:@LINE+15]]:5{{$}}
+    // CHECK: kind       : VARIABLE_BOUND{{$}}
+    // CHECK: trip count : <not statically known>{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP36]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : j, k{{$}}
+    // CHECK: accesses   : 2 (2 affine){{$}}
+    // CHECK-NEXT: R Bq[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: R Bq[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 't' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: t) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < p; k++)
+      t += Bq[k][j] * Bq[k][j];
+    Cq[0][j] = s + t;
+  }
+}
+
+// 17. A stepped walk covers its trip count's rows (512), not its range's
+// (4096).
+double Tq[4096][520];
+void s_step(void) {
+  // CHECK: strided.c:[[#LOOP39:@LINE+11]]:3{{$}}
+  // CHECK: kind       : CONSTANT_BOUND{{$}}
+  // CHECK: trip count : 520{{$}}
+  // CHECK: nest       : depth 0, 1 child loop(s){{$}}
+  // CHECK: nest ivs   : j{{$}}
+  // CHECK: accesses   : 2 (2 affine){{$}}
+  // CHECK-NEXT: R Tq[k][j] : [k][j]{{$}}
+  // CHECK-NEXT: W Cq[1][j] : [1][j]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+  // CHECK: profitability : CPU_PARALLEL{{$}}
+  for (int j = 0; j < 520; j++) {
+    double s = 0.0;
+    // CHECK: strided.c:[[#LOOP40:@LINE+14]]:5{{$}}
+    // CHECK: kind       : CONSTANT_BOUND{{$}}
+    // CHECK: trip count : 512{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP39]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : j, k{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R Tq[k][j] : [k][j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < 4096; k += 8)
+      s += Tq[k][j];
+    Cq[1][j] = s;
   }
 }

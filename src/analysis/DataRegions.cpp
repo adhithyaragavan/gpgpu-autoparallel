@@ -7,6 +7,7 @@
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/Support/CommandLine.h"
 
+#include <cmath>
 #include <set>
 
 using namespace clang;
@@ -335,9 +336,11 @@ bool stridedFromFlags() { return FlagStrided == StridedMode::On; }
 /// length) counts as long, a run of unknown length too. Anything else
 /// unknown: not strided (the old pricing). Address-only accesses are not
 /// memory accesses, and repeats of one access in one loop count once.
-static llvm::DenseSet<const Expr *> stridedAccessesImpl(const LoopAccesses &A,
-                                                        ASTContext &Ctx) {
-  llvm::DenseSet<const Expr *> Out;
+/// Rows gets each one's column length (RegionPlan::StridedRows).
+static void stridedAccessesImpl(const LoopAccesses &A, ASTContext &Ctx,
+                                const std::vector<LoopInfo> &Loops,
+                                llvm::DenseSet<const Expr *> &Out,
+                                llvm::DenseMap<const Expr *, double> &Rows) {
   constexpr double Page = 4096.0;
   constexpr int64_t MinRun = 64;
   std::set<std::string> Seen;
@@ -349,14 +352,32 @@ static llvm::DenseSet<const Expr *> stridedAccessesImpl(const LoopAccesses &A,
     const QualType T = accessedType(X);
     if (!IV || T.isNull() || T->isIncompleteType())
       continue;
+    double Run = -1.0; // the innermost loop's length, when constant
+    // Its trip count (a stepped or early-exit loop covers fewer rows than
+    // its range): from every loop with this counter, when they agree
+    // (sibling loops may share one, -reuse-counters).
+    std::optional<int64_t> Trips;
+    bool Agree = true;
+    for (const LoopInfo &L : Loops)
+      if (L.InductionVar == IV) {
+        if (!L.TripCount || (Trips && *Trips != *L.TripCount))
+          Agree = false;
+        else
+          Trips = L.TripCount;
+      }
     if (auto R = A.Ranges.find(IV); R != A.Ranges.end() && R->second.Lo &&
                                     R->second.Hi && R->second.Lo->isConstant() &&
-                                    R->second.Hi->isConstant() &&
-                                    R->second.Hi->Const - R->second.Lo->Const + 1 <
-                                        MinRun)
-      continue;
+                                    R->second.Hi->isConstant()) {
+      const int64_t Len = R->second.Hi->Const - R->second.Lo->Const + 1;
+      if (Len < MinRun)
+        continue;
+      Run = static_cast<double>(Len);
+    }
+    if (Agree && Trips && *Trips > 0)
+      Run = static_cast<double>(*Trips);
     const int64_t Elem = Ctx.getTypeSizeInChars(T).getQuantity();
     bool Long = false;
+    size_t Walked = 0; // the dimension that moves it a page or more
     for (size_t D = 0; D < X.Subscripts.size() && !Long; ++D) {
       const int64_t C = X.Subscripts[D].coeff(IV);
       if (C == 0)
@@ -376,8 +397,10 @@ static llvm::DenseSet<const Expr *> stridedAccessesImpl(const LoopAccesses &A,
         continue;
       if (Symbolic ||
           std::abs(static_cast<double>(C)) * Units * static_cast<double>(Elem) >=
-              Page)
+              Page) {
         Long = true;
+        Walked = D;
+      }
     }
     if (!Long)
       continue;
@@ -387,15 +410,30 @@ static llvm::DenseSet<const Expr *> stridedAccessesImpl(const LoopAccesses &A,
       << static_cast<const void *>(IV);
     for (const AffineExpr &S : X.Subscripts)
       K << '[' << S.str() << ']';
-    if (Seen.insert(K.str()).second)
-      Out.insert(X.E);
+    if (!Seen.insert(K.str()).second)
+      continue;
+    Out.insert(X.E);
+    // Rows walked: the run, else what the walked dimension holds. A
+    // parameter declared `double B[1100][900]` is a pointer, but its first
+    // extent is still in the declared type (PolyBench's kernels).
+    double Extent = Walked < X.Extents.size() && X.Extents[Walked] > 0
+                        ? static_cast<double>(X.Extents[Walked])
+                        : -1.0;
+    if (Extent < 0.0 && Walked == 0)
+      if (const auto *P = llvm::dyn_cast<ParmVarDecl>(X.Base))
+        if (const ConstantArrayType *CA =
+                Ctx.getAsConstantArrayType(P->getOriginalType()))
+          if (CA->getSize().getZExtValue() > 0)
+            Extent = static_cast<double>(CA->getSize().getZExtValue());
+    if (Run < 0.0 && Extent > 0.0)
+      Run = std::ceil(Extent /
+                      std::abs(static_cast<double>(X.Subscripts[Walked].coeff(IV))));
+    Rows[X.E] = Run;
   }
-  return Out;
 }
 
-llvm::DenseSet<const Expr *>
-RegionPlanner::stridedAccesses(const LoopAccesses &A) const {
-  return stridedAccessesImpl(A, Ctx);
+void RegionPlanner::stridedAccesses(const LoopAccesses &A, RegionPlan &P) const {
+  stridedAccessesImpl(A, Ctx, Loops, P.Strided, P.StridedRows);
 }
 
 RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
@@ -413,7 +451,7 @@ RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
     return Plan;
   }
   if (stridedFromFlags())
-    Plan.Strided = stridedAccesses(A);
+    stridedAccesses(A, Plan);
   const NameScope Names(Ctx, F, LI.Loop->getBeginLoc());
   auto RangeOf = [&](const VarDecl *V) -> const IVRange * {
     auto It = A.Ranges.find(V);
