@@ -340,7 +340,8 @@ bool stridedFromFlags() { return FlagStrided == StridedMode::On; }
 static void stridedAccessesImpl(const LoopAccesses &A, ASTContext &Ctx,
                                 const std::vector<LoopInfo> &Loops,
                                 llvm::DenseSet<const Expr *> &Out,
-                                llvm::DenseMap<const Expr *, double> &Rows) {
+                                llvm::DenseMap<const Expr *, double> &Rows,
+                                llvm::DenseSet<const Expr *> &Own) {
   constexpr double Page = 4096.0;
   constexpr int64_t MinRun = 64;
   std::set<std::string> Seen;
@@ -429,11 +430,26 @@ static void stridedAccessesImpl(const LoopAccesses &A, ASTContext &Ctx,
       Run = std::ceil(Extent /
                       std::abs(static_cast<double>(X.Subscripts[Walked].coeff(IV))));
     Rows[X.E] = Run;
+    // Own columns: the root counter picks the column, not the walk, and
+    // no other loop's counter moves it (B[k][i + j] under i: every
+    // thread's window of columns overlaps the others').
+    if (IV != A.RootIV) {
+      bool Root = false, Other = false;
+      for (size_t D = 0; D < X.Subscripts.size(); ++D) {
+        if (D == Walked)
+          continue;
+        Root = Root || X.Subscripts[D].coeff(A.RootIV) != 0;
+        for (const VarDecl *V : X.InnerIVs)
+          Other = Other || (V != A.RootIV && X.Subscripts[D].coeff(V) != 0);
+      }
+      if (Root && !Other)
+        Own.insert(X.E);
+    }
   }
 }
 
 void RegionPlanner::stridedAccesses(const LoopAccesses &A, RegionPlan &P) const {
-  stridedAccessesImpl(A, Ctx, Loops, P.Strided, P.StridedRows);
+  stridedAccessesImpl(A, Ctx, Loops, P.Strided, P.StridedRows, P.StridedOwn);
 }
 
 RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,

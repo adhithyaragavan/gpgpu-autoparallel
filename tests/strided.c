@@ -1,5 +1,5 @@
 // RUN: %p05 %s -- %cflags | FileCheck %s
-// CHECK: Analyzed 41 loop(s).
+// CHECK: Analyzed 46 loop(s).
 // Phase 3.2 (-strided): an access whose address moves a page or more per
 // iteration of the innermost loop around it, over a run of at least 64
 // (B[k][j] under k), costs at least the machine's column-walk time. Only a -machine file with
@@ -719,5 +719,91 @@ void s_step(void) {
     for (int k = 0; k < 4096; k += 8)
       s += Tq[k][j];
     Cq[1][j] = s;
+  }
+}
+
+// 18. Own columns: the parallel i picks A's column, k walks it.
+void s_owncol(void) {
+  // CHECK: strided.c:[[#LOOP41:@LINE+11]]:3{{$}}
+  // CHECK: kind       : CONSTANT_BOUND{{$}}
+  // CHECK: trip count : 512{{$}}
+  // CHECK: nest       : depth 0, 1 child loop(s){{$}}
+  // CHECK: nest ivs   : i{{$}}
+  // CHECK: accesses   : 2 (2 affine){{$}}
+  // CHECK-NEXT: R A[k][i] : [k][i]{{$}}
+  // CHECK-NEXT: W x[i] : [i]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+  // CHECK: profitability : CPU_PARALLEL{{$}}
+  for (int i = 0; i < N; i++) {
+    double s = 0.0;
+    // CHECK: strided.c:[[#LOOP42:@LINE+14]]:5{{$}}
+    // CHECK: kind       : CONSTANT_BOUND{{$}}
+    // CHECK: trip count : 512{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP41]]:3, 0 child loop(s){{$}}
+    // CHECK: nest ivs   : i, k{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R A[k][i] : [k][i]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int k = 0; k < N; k++)
+      s += A[k][i];
+    x[i] = s;
+  }
+}
+
+// 19. Not own: column i + j, a window every thread's overlaps.
+void s_window(void) {
+  // CHECK: strided.c:[[#LOOP43:@LINE+12]]:3{{$}}
+  // CHECK: kind       : CONSTANT_BOUND{{$}}
+  // CHECK: trip count : 504{{$}}
+  // CHECK: nest       : depth 0, 1 child loop(s){{$}}
+  // CHECK: nest ivs   : i{{$}}
+  // CHECK: accesses   : 2 (2 affine){{$}}
+  // CHECK-NEXT: R A[k][i + j] : [k][i + j]{{$}}
+  // CHECK-NEXT: W y[i] : [i]{{$}}
+  // CHECK-NEXT: safety     : SAFE{{$}}
+  // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
+  // CHECK: profitability : GPU_OFFLOAD{{$}}
+  // CHECK: - data/iteration: 4169.016 B across 2 region(s): A (map(to: A[0:512][0:512]), 4096 B/elem), y (map(from: y[0:504]), 8 B/elem){{$}}
+  for (int i = 0; i < N - 8; i++) {
+    double s = 0.0;
+    // CHECK: strided.c:[[#LOOP44:@LINE+14]]:5{{$}}
+    // CHECK: kind       : CONSTANT_BOUND{{$}}
+    // CHECK: trip count : 8{{$}}
+    // CHECK: nest       : depth 1, parent [[#LOOP43]]:3, 1 child loop(s), perfect nest{{$}}
+    // CHECK: nest ivs   : i, j{{$}}
+    // CHECK: accesses   : 1 (1 affine){{$}}
+    // CHECK-NEXT: R A[k][i + j] : [k][i + j]{{$}}
+    // CHECK-NEXT: safety     : UNSAFE{{$}}
+    // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+    // CHECK: rejected   : fp-reduction{{$}}
+    // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+    // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+    // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+    // CHECK: profitability : SEQUENTIAL{{$}}
+    for (int j = 0; j < 8; j++)
+      // CHECK: strided.c:[[#LOOP45:@LINE+14]]:7{{$}}
+      // CHECK: kind       : CONSTANT_BOUND{{$}}
+      // CHECK: trip count : 512{{$}}
+      // CHECK: nest       : depth 2, parent [[#LOOP44]]:5, 0 child loop(s){{$}}
+      // CHECK: nest ivs   : i, j, k{{$}}
+      // CHECK: accesses   : 1 (1 affine){{$}}
+      // CHECK-NEXT: R A[k][i + j] : [k][i + j]{{$}}
+      // CHECK-NEXT: safety     : UNSAFE{{$}}
+      // CHECK: - floating-point reduction on 's' (changes the last bits of the result; enable with -fp-reductions){{$}}
+      // CHECK: rejected   : fp-reduction{{$}}
+      // CHECK: hint       : rerun with -fp-reductions to get reduction(+: s) (accepts results that differ in the last bits) [fixes fp-reduction]{{$}}
+      // CHECK: hints      : applying every hint above makes this loop SAFE{{$}}
+      // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+      // CHECK: profitability : SEQUENTIAL{{$}}
+      for (int k = 0; k < N; k++)
+        s += A[k][i + j];
+    y[i] = s;
   }
 }

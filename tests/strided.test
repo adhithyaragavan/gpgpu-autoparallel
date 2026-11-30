@@ -103,3 +103,24 @@ MIXED: strided_ keys must both be numbers or both {{.*}} tables
 RUN: not %p05 %S/strided.c -machine=%S/Inputs/unsorted_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=TBAD %s
 RUN: not %p05 %S/strided.c -machine=%S/Inputs/empty_strided.json -- %cflags 2>&1 | FileCheck --check-prefix=TBAD %s
 TBAD: "cpu.strided_access_ns" must be {{.*}}: rows positive integers, increasing; ns positive
+
+# Own columns (strided_access_own_ns): a walk whose column the loop's own
+# counter picks prices all threads by that table (here one thread / 2): the
+# j loop of gemm (B[k][j] under k, j the column) and s_mixed's j. The i loop
+# around it walks columns every thread shares: the all-threads table.
+RUN: %p05 %S/strided.c -machine=%S/Inputs/strided_own.json -- %cflags | FileCheck --check-prefix=OWN %s
+OWN-LABEL: strided.c:30:3
+OWN: strided: {{.*}}; columns of 512 rows; each costs at least 1.431 ns on one thread, 1.111 ns all threads together
+OWN-LABEL: strided.c:45:5
+OWN: strided: {{.*}}; columns of 512 (own columns) rows; each costs at least 1.431 ns on one thread, 0.716 ns all threads together
+OWN-LABEL: strided.c:592:3
+OWN: strided: {{.*}}; columns of 100 (own columns), 512 (own columns) rows; each costs at least 1.423 ns on one thread, 0.712 ns all threads together
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/own_number.json -- %cflags 2>&1 | FileCheck --check-prefix=OWNBAD %s
+RUN: not %p05 %S/strided.c -machine=%S/Inputs/own_without_tables.json -- %cflags 2>&1 | FileCheck --check-prefix=OWNBAD %s
+OWNBAD: "cpu.strided_access_own_ns" must be a {{.*}} table, beside the other strided_ keys as tables
+# s_owncol: A[k][i] under i, own; s_window: A[k][i + j], j moves the column
+# too, so the threads' windows overlap: shared.
+OWN-LABEL: strided.c:738:3
+OWN: strided: {{.*}}, 512/iteration; columns of 512 (own columns) rows; each costs at least 1.431 ns on one thread, 0.716 ns all threads together
+OWN-LABEL: strided.c:774:3
+OWN: strided: {{.*}}, 4096/iteration; columns of 512 rows; each costs at least 1.431 ns on one thread, 1.111 ns all threads together

@@ -1,0 +1,27 @@
+{
+  "name": "strided-test",
+  "cpu": {
+    "throughput_gflops": 13.356,
+    "cores": 3,
+    "dram_bandwidth_gbs": 25.999,
+    "single_core_dram_share": 0.483,
+    "thread_start_us": 1.984,
+    "runtime_init_us": 300.811,
+    "strided_access_ns": 1.3,
+    "strided_access_all_ns": 0.8,
+    "strided_access_own_ns": [
+      [
+        256,
+        0.7
+      ]
+    ]
+  },
+  "gpu": {
+    "kernel_launch_us": 9.747,
+    "pcie_bandwidth_gbs": 4.636,
+    "throughput_gflops": 145.811,
+    "bandwidth_gbs": 261.905,
+    "init_us": 295385.181
+  },
+  "notes": "tests/strided.test: an own-column table beside number strided_ keys (an error)"
+}

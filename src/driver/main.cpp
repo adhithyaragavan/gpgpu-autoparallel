@@ -140,8 +140,12 @@ public:
     // report is byte-identical to yesterday's -- see NOTES.md's Day 21
     // entry and the regression sweep it's checked against.
     if (PolicyMode == p05::Policy::Naive)
-      llvm::outs() << "policy: naive (offload every SAFE loop; cost model "
-                      "computed but not consulted)\n";
+      llvm::outs() << (p05::naiveHostThreadsFromFlags()
+                           ? "policy: naive (offload every SAFE loop, host "
+                             "threads where the GPU is declined; cost model "
+                             "computed but not consulted)\n"
+                           : "policy: naive (offload every SAFE loop; cost "
+                             "model computed but not consulted)\n");
     if (!Machine.Source.empty())
       llvm::outs() << "machine: " << Machine.Name << " (" << Machine.Source
                    << ")\n";

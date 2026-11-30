@@ -8,10 +8,11 @@
 //         ops1 / opsN         ops/s as p05tool counts them, 1 thread / all, G/s
 //         first / first_if0   this process's first `parallel` (if(0)), us
 //         region              an empty `parallel for` once the runtime is up, us
-//         strided1 / stridedN <rows>
+//         strided1 / stridedN / stridedO <rows>
 //                             ns per iteration of a column walk over that
 //                             many rows (gemm's i-j-k order: B[k][j] moves a
-//                             row per k), 1 thread / all threads together
+//                             row per k), 1 thread / all threads together on
+//                             the same columns / on their own columns
 //                             (Phase 3.2); strided_rows lists the lengths
 // Device (built with -DP05_TARGET):
 //         tfirst              this process's first `target`, us
@@ -98,6 +99,16 @@ void ops_kernel(double *out, const double *in, long n) {
       for (long j = 0; j < CW_NJ; j++)                                         \
         for (long k = 0; k < NK; k++)                                          \
           C[i * CW_NJ + j] += A[i * NK + k] * B[k * CW_NJ + j];                \
+  }                                                                            \
+  static void colwalk_own_##NK(double *C, const double *A, const double *B,   \
+                               long ni) {                                      \
+    _Pragma("omp parallel")                                                    \
+    for (long i = 0; i < ni; i++) {                                            \
+      _Pragma("omp for schedule(static)")                                      \
+      for (long j = 0; j < CW_NJ; j++)                                         \
+        for (long k = 0; k < NK; k++)                                          \
+          C[i * CW_NJ + j] += A[i * NK + k] * B[k * CW_NJ + j];                \
+    }                                                                          \
   }
 #define CW_ROWS(X) X(256) X(512) X(1024) X(1536) X(2048) X(3072)
 CW_ROWS(CW_WALK)
@@ -105,9 +116,9 @@ CW_ROWS(CW_WALK)
 typedef void (*walk_fn)(double *, const double *, const double *, long);
 static const struct {
   long rows;
-  walk_fn one, all;
+  walk_fn one, all, own;
 } walks[] = {
-#define CW_ENTRY(NK) {NK, colwalk_##NK, colwalk_par_##NK},
+#define CW_ENTRY(NK) {NK, colwalk_##NK, colwalk_par_##NK, colwalk_own_##NK},
     CW_ROWS(CW_ENTRY)
 #undef CW_ENTRY
 };
@@ -182,13 +193,17 @@ static double host_ops(int threads) {
 }
 
 // ns per iteration of the walk over `rows` rows (one of CW_ROWS), on one
-// thread or all; -1 for another length. At least 2e7 iterations, and four
-// rows of i per thread, so every thread walks all of B several times.
+// thread (threads 1), all threads splitting i (0: every thread walks the
+// same columns, as 2mm's B[k][j] under a parallel i) or all threads
+// splitting j (-1: each thread walks its own columns, each once per
+// sweep of i, as adi's u[j][i] under a parallel i, once per time step);
+// -1 for another length. At least 2e7 iterations,
+// and four rows of i per thread.
 static double host_strided(int threads, long rows) {
   walk_fn f = NULL;
   for (unsigned w = 0; w < sizeof walks / sizeof *walks; w++)
     if (walks[w].rows == rows)
-      f = threads == 1 ? walks[w].one : walks[w].all;
+      f = threads == 1 ? walks[w].one : threads == 0 ? walks[w].all : walks[w].own;
   if (!f)
     return -1.0;
   long ni = 4L * (threads == 1 ? 1 : omp_get_max_threads());
@@ -377,6 +392,8 @@ int main(int argc, char **argv) {
     v = host_strided(1, atol(argv[2]));
   else if (!strcmp(b, "stridedN") && argc == 3)
     v = host_strided(0, atol(argv[2]));
+  else if (!strcmp(b, "stridedO") && argc == 3)
+    v = host_strided(-1, atol(argv[2]));
   else if (!strcmp(b, "strided_rows")) { // the lengths, for calibrate.py
     for (unsigned w = 0; w < sizeof walks / sizeof *walks; w++)
       printf("%ld\n", walks[w].rows);

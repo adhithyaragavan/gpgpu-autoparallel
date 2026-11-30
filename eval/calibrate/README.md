@@ -27,8 +27,12 @@ is private, so the notebook carries them).
         "strided_access_ns": [[256, 1.38], ..., [3072, 9.83]],
                                            // optional: one column-walk iteration by the
                                            // rows the walk covers, one thread
-        "strided_access_all_ns": [[256, 0.39], ..., [3072, 5.59]]
+        "strided_access_all_ns": [[256, 0.39], ..., [3072, 5.59]],
                                            // optional: the same, all threads together
+                                           // on the same columns
+        "strided_access_own_ns": [[256, ...], ...]
+                                           // optional, with the tables: all threads,
+                                           // each on its own columns
       },
       "gpu": {                             // leave out: no GPU, offload never chosen
         "kernel_launch_us": ...,           // an empty kernel, device up
@@ -43,7 +47,8 @@ is private, so the notebook carries them).
 Every field of a section is required, except the two `strided_` keys (Phase
 3.2: without them, column walks aren't priced), and unknown keys are errors.
 The `strided_` keys are both tables of `[rows, ns]` (rows increasing) or both
-plain numbers (one cost at every length: older files).
+plain numbers (one cost at every length: older files). `strided_access_own_ns`
+may be added beside the tables only.
 `measured`, `host`, `device`, `compiler`, `notes` and `raw` are for
 people; the tool doesn't read them. A machine flag given on the command line
 (`-thread-start-us=...`) overrides the file.
@@ -71,7 +76,12 @@ people; the tool doesn't read them. A machine flag given on the command line
   loop with N such accesses at no less than N times the table's value at
   each walk's rows (`-strided`): the innermost loop's constant trip count,
   else the walked dimension's declared extent, else the longest entry;
-  interpolated linearly, clamped at the ends.
+  interpolated linearly, clamped at the ends. All threads are measured two
+  ways: splitting `i`, so every thread walks the same columns of B (2mm's
+  `B[k][j]` under a parallel `i`; `strided_access_all_ns`), and splitting
+  `j`, so each walks its own (adi's `u[j][i]` under a parallel `i`;
+  `strided_access_own_ns`). A walk whose other subscripts mention the
+  parallel loop's counter is priced by the second.
 - **`cores`** is how many single threads all the threads together are
   worth. On the M4, `schedule(static)` gives the efficiency cores equal
   chunks, so 10 threads are worth about 4.

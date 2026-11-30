@@ -1,0 +1,76 @@
+{
+  "name": "kaggle-t4",
+  "measured": "2026-11-28",
+  "host": "x86_64 x86_64, 4 OpenMP threads",
+  "compiler": "nvc 26.11-0 64-bit target on x86-64 Linux -tp skylake-avx512 (-O2 -mp=gpu -gpu=cc75)",
+  "cpu": {
+    "throughput_gflops": 13.356,
+    "cores": 3,
+    "dram_bandwidth_gbs": 25.999,
+    "single_core_dram_share": 0.483,
+    "thread_start_us": 1.984,
+    "runtime_init_us": 300.811,
+    "strided_access_ns": [
+      [
+        256,
+        1.382
+      ],
+      [
+        512,
+        1.431
+      ],
+      [
+        1024,
+        2.853
+      ],
+      [
+        1536,
+        6.097
+      ],
+      [
+        2048,
+        8.679
+      ],
+      [
+        3072,
+        9.829
+      ]
+    ],
+    "strided_access_all_ns": [
+      [
+        256,
+        0.393
+      ],
+      [
+        512,
+        1.111
+      ],
+      [
+        1024,
+        4.21
+      ],
+      [
+        1536,
+        5.605
+      ],
+      [
+        2048,
+        5.712
+      ],
+      [
+        3072,
+        5.594
+      ]
+    ],
+    "strided_access_own_ns": 0.7
+  },
+  "gpu": {
+    "kernel_launch_us": 9.747,
+    "pcie_bandwidth_gbs": 4.636,
+    "throughput_gflops": 145.811,
+    "bandwidth_gbs": 261.905,
+    "init_us": 295385.181
+  },
+  "device": "Tesla T4, 580.178.04\nTesla T4, 580.178.04",
+  "notes": "tests/strided.test: an own-column cost that is a number (an error)"
+}

@@ -71,6 +71,7 @@ int main(int argc, char **argv) {
     fillq(); s_two(n, n); fwrite(Cq, sizeof Cq, 1, out);
     fillq(); s_two(n > 0 ? n - 1 : 0, 1100 - n); fwrite(Cq, sizeof Cq, 1, out);
     fillq(); s_step(); fwrite(Cq, sizeof Cq, 1, out);
+    fill(); s_owncol(); s_window(); dump();
     fill(); s_mixed(); dump();
   }
   fclose(out);

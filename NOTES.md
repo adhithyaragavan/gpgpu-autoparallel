@@ -4224,3 +4224,38 @@ values, so this run differs from run 4 only in how column walks are priced.
   sequential, so naive puts GPU pragmas on their inner loops: about 1.2M launches. In run 4 the
   outer loops were CPU-threaded under both policies. Naive thus depends on the cost model's CPU
   decisions.
+
+## 2026-12-01 — Phase 3.2: naive without the cost model; own-column walks
+
+Run 5's analysis went to a second-opinion agent. My proposal was to fix two over-counts: walks under
+`j <= i` at the full extent, and accesses one line apart counted separately. Re-running the tool on
+mimicking machine files, the agent showed that the over-count fixes change almost no decisions:
+merging accesses changes 0 of 340, averaging triangular walks flips only symm. The cause is the
+all-threads table, measured with every thread on the *same* columns. That is 2mm's case, not adi's.
+It also showed that correlation and mvt did not really regress: their decisions were the same in
+both runs, and the sequential baseline drifts up to 29% between Kaggle sessions. User chose B + C.
+- **B. `-naive-host=threads` (default):** under `-policy naive`, a loop the GPU is declined for
+  gets unguarded host threads. Before, it got the cost model's threads-vs-sequential decision
+  (`-naive-host=gated`, byte-identical to 53fbb79 over 130 runs). Naive no longer consults the cost
+  model. In run 5 that dependence put GPU pragmas on syrk's, syr2k's and gramschmidt's inner loops
+  (about 1.2M launches, timeouts). Gated rewrites are unchanged. Naive changes in 8 PolyBench kernels.
+- **C. Own-column walks:** the planner marks a strided access as own when the priced loop's counter
+  is in another of its subscripts and no other loop's counter is (adi's `u[j][i]` under i). Not
+  own: 2mm's `B[k][j]` under i, `A[k][i + j]`. A new optional machine key,
+  `strided_access_own_ns`, prices those accesses on all threads. It is only accepted beside the
+  tables, and without it the output is unchanged. `calibrate.c`'s own variant splits j inside a
+  sweep over i, so each thread walks each of its columns once per sweep.
+  - With a placeholder own table at one thread / 2, adi:98, gramschmidt:97 and symm:94 go back to
+    threads. syrk:83 (`A[j][k]`, the column is k) stays shared, so it stays sequential. 2mm and
+    3mm stay on the GPU.
+- **Review** (separate agent): no correctness bugs; naive's rewrites matched sequential in 49
+  runtime checks. Fixed:
+  - one path where naive kept the cost guard (the "agrees" branch didn't reset `CpuGuardExpr`);
+  - the own rule's overlapping-window case;
+  - the own benchmark walking a column back to back, which biased it low;
+  - comments that still said `CpuBeatsSeq` means "the cost model endorses";
+  - tests for the not-own cases (s_owncol, s_window).
+  Not fixed: an own walk narrower than a cache line (`T3[k][0][i]`, i < 8) is still marked own,
+  which is rare. Linearized `L[k*N + i]` is never own, which only loses precision.
+- **Against overfitting** (agent's advice, adopted): after run 6 the model is frozen, results are
+  reported with `-strided` on and off, and checked on a dataset size or app not used for tuning.

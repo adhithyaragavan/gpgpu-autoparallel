@@ -1,0 +1,21 @@
+# Phase 3.2 (-naive-host): under -policy naive, a loop the GPU is declined
+# for gets unguarded host threads, not the cost model's threads-vs-
+# sequential decision (strided.c:400 passes &A[i][0] on, so it has no map()
+# section, and the cost model keeps it sequential). -naive-host=gated is
+# the old naive.
+RUN: %p05 %S/strided.c -policy naive -- %cflags | FileCheck --check-prefix=THREADS %s
+THREADS: policy: naive (offload every SAFE loop, host threads where the GPU is declined; cost model computed but not consulted)
+THREADS-LABEL: strided.c:400:3
+THREADS: profitability : CPU_PARALLEL
+THREADS: naive policy: if the GPU is declined, host threads, unguarded
+THREADS: GPU offload declined: no map() section: the address of A[i][0] is passed on -> CPU_PARALLEL, which needs no map
+RUN: %p05 %S/strided.c -policy naive -rewrite -o %t.c -- %cflags > /dev/null && FileCheck --check-prefix=PRAGMA %s < %t.c
+PRAGMA-LABEL: void s_addr(
+PRAGMA: #pragma omp parallel for{{$}}
+
+RUN: %p05 %S/strided.c -policy naive -naive-host=gated -- %cflags | FileCheck --check-prefix=GATED %s
+GATED: policy: naive (offload every SAFE loop; cost model computed but not consulted)
+GATED-LABEL: strided.c:400:3
+GATED: profitability : SEQUENTIAL
+GATED-NOT: host threads, unguarded
+GATED: GPU offload declined: no map() section: the address of A[i][0] is passed on, and threading does not beat sequential -> SEQUENTIAL

@@ -91,6 +91,7 @@ def main():
                                            capture_output=True, text=True).stdout.split()]
     walk1 = step("colwalk_1thread_ns", lambda: [[r, run(binary, "strided1", r)] for r in rows])
     walkn = step("colwalk_all_ns", lambda: [[r, run(binary, "stridedN", r)] for r in rows])
+    walko = step("colwalk_own_ns", lambda: [[r, run(binary, "stridedO", r)] for r in rows])
 
     cpu = {
         "throughput_gflops": round(ops1, 3),
@@ -109,6 +110,9 @@ def main():
         # threads together.
         "strided_access_ns": [[r, round(v, 3)] for r, v in walk1],
         "strided_access_all_ns": [[r, round(v, 3)] for r, v in walkn],
+        # The same with each thread on its own columns (the parallel loop's
+        # counter picks the column, as adi's u[j][i] under a parallel i).
+        "strided_access_own_ns": [[r, round(v, 3)] for r, v in walko],
     }
     out = {
         "name": a.name,

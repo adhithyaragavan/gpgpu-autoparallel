@@ -162,6 +162,8 @@ enum class Policy {
 /// site's default before this flag existed -- a run with no -policy is
 /// byte-identical to yesterday's tool.
 Policy policyFromFlags();
+/// Phase 3.2: -naive-host=threads (the default)? See Profitability.cpp.
+bool naiveHostThreadsFromFlags();
 
 
 /// Command-line category owning both the tool's own options and the machine
@@ -228,11 +230,18 @@ struct MachineModel {
   /// 2026-11-30). Then StridedAccess[All]Ns hold the longest entry's ns.
   /// Empty for plain numbers, which hold at any length.
   std::vector<std::pair<double, double>> StridedRowsNs, StridedRowsAllNs;
+  /// Phase 3.2: optional, with the tables only: all threads together when
+  /// each walks its own columns (the parallel loop's counter picks the
+  /// column, adi's u[j][i] under a parallel i). StridedRowsAllNs is
+  /// measured with every thread on the same columns (2mm's B[k][j] under a
+  /// parallel i). Empty: StridedRowsAllNs prices both.
+  std::vector<std::pair<double, double>> StridedRowsOwnNs;
+  double StridedAccessOwnNs = 0.0; ///< its longest entry, as above
 
   /// Phase 3.2: the column-walk cost in ns for a walk over Rows rows (-1:
   /// unknown, priced as the longest entry), on one thread or all:
   /// interpolated linearly in the table, clamped at its ends.
-  double stridedNs(bool All, double Rows) const;
+  double stridedNs(bool All, double Rows, bool Own = false) const;
 
   /// False for a machine file with no "gpu" section (a host without a
   /// device): the cost model never chooses GPU offload.
@@ -328,7 +337,9 @@ struct ProfitabilityVerdict {
   /// to decide whether a GPU loop declined for another reason may still
   /// degrade to a CPU-threaded pragma), and must never emit `parallel for`
   /// when this is false: that would be a pragma the cost model itself
-  /// contradicts.
+  /// contradicts. Phase 3.2: under -policy naive (-naive-host=threads) and
+  /// all-cpu it is forced true and means "host threads allowed": those
+  /// policies don't consult the cost model.
   bool CpuBeatsSeq = false;
 
   /// The CPU-vs-sequential analogue of GuardExpr: set only when the trip

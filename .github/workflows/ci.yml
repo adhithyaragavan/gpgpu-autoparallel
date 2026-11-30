@@ -85,6 +85,7 @@ jobs:
           scripts/check_parallel.sh tests/strided.c eval/runtime/strided_main.c
           POLICY=gated P05_FLAGS=-machine=tests/Inputs/strided.json scripts/check_parallel.sh tests/strided.c eval/runtime/strided_main.c
           POLICY=gated P05_FLAGS=-machine=tests/Inputs/strided_table.json scripts/check_parallel.sh tests/strided.c eval/runtime/strided_main.c
+          POLICY=gated P05_FLAGS=-machine=tests/Inputs/strided_own.json scripts/check_parallel.sh tests/strided.c eval/runtime/strided_main.c
 
       - name: Address-logging fuzzer (no false SAFE; parallel output identical)
         run: CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" python3 eval/fuzz/fuzz.py --seed 1 --files 15 --keep build/fuzz

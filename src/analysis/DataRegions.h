@@ -158,6 +158,11 @@ struct RegionPlan {
   /// dimension it walks (over the coefficient); -1 when neither is known.
   /// A column-length table in the -machine file prices by it.
   llvm::DenseMap<const clang::Expr *, double> StridedRows;
+  /// Phase 3.2: those of Strided whose column the loop's own counter picks
+  /// (another dimension's subscript mentions it, and the walk is an inner
+  /// loop's): when the loop runs on threads, each walks its own columns
+  /// (adi's u[j][i] under i), priced by the machine's own-column table.
+  llvm::DenseSet<const clang::Expr *> StridedOwn;
 };
 
 /// Phase 3.2: is -strided on (the default)?

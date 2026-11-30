@@ -117,6 +117,23 @@ cl::opt<Policy> FlagPolicy(
                           "unconditionally")),
     cl::init(Policy::Gated), cl::cat(optionCategory()));
 
+// Phase 3.2: where a naive loop goes when the GPU is declined for it (no
+// map() section, a run-time-only pointer check, a foreign callee, ...).
+// Threads, unguarded: naive then never consults the cost model, so it is a
+// fixed "parallelize everything" baseline. `gated` is the old behaviour:
+// the cost model's threads-vs-sequential decision (byte-identical).
+enum class NaiveHost { Threads, Gated };
+cl::opt<NaiveHost> FlagNaiveHost(
+    "naive-host",
+    cl::desc("Under -policy naive, what a loop the GPU is declined for gets "
+             "(Phase 3.2)"),
+    cl::values(clEnumValN(NaiveHost::Threads, "threads",
+                          "an unguarded CPU parallel for (default)"),
+               clEnumValN(NaiveHost::Gated, "gated",
+                          "the cost model's threads-or-sequential decision "
+                          "(the old naive; ablation)")),
+    cl::init(NaiveHost::Threads), cl::cat(optionCategory()));
+
 // --- Unit helpers ------------------------------------------------------------
 //
 // A bandwidth/throughput given in G(something)/s converts to (something) per
@@ -342,7 +359,9 @@ std::vector<Field> cpuFields() {
           {"strided_access_ns", &MachineModel::StridedAccessNs, nullptr,
            nullptr, true, &MachineModel::StridedRowsNs},
           {"strided_access_all_ns", &MachineModel::StridedAccessAllNs, nullptr,
-           nullptr, true, &MachineModel::StridedRowsAllNs}};
+           nullptr, true, &MachineModel::StridedRowsAllNs},
+          {"strided_access_own_ns", &MachineModel::StridedAccessOwnNs, nullptr,
+           nullptr, true, &MachineModel::StridedRowsOwnNs}};
 }
 
 std::vector<Field> gpuFields() {
@@ -371,9 +390,11 @@ llvm::Error readSection(const json::Object &O, const char *Name,
       return machineError("unknown key \"" + KV.first.str() + "\" in \"" +
                           Name + "\"");
   // The optional keys come together or not at all.
+  // (strided_access_own_ns is extra: only beside the other two as tables.)
+  const llvm::StringRef OwnKey = "strided_access_own_ns";
   unsigned Opt = 0, Given = 0;
   for (const Field &F : Fields)
-    if (F.Optional) {
+    if (F.Optional && F.Key != OwnKey) {
       ++Opt;
       Given += O.get(F.Key) != nullptr;
     }
@@ -383,11 +404,15 @@ llvm::Error readSection(const json::Object &O, const char *Name,
   // Phase 3.2: the optional keys are both numbers or both tables.
   unsigned Tables = 0;
   for (const Field &F : Fields)
-    Tables += F.Table && O.getArray(F.Key);
+    Tables += F.Table && F.Key != OwnKey && O.getArray(F.Key);
   if (Tables != 0 && Tables != Given)
     return machineError("\"" + std::string(Name) +
                         "\" strided_ keys must both be numbers or both "
                         "[[rows, ns], ...] tables");
+  if (O.get(OwnKey) && (Tables == 0 || !O.getArray(OwnKey)))
+    return machineError("\"" + std::string(Name) +
+                        ".strided_access_own_ns\" must be a [[rows, ns], ...] "
+                        "table, beside the other strided_ keys as tables");
   for (const Field &F : Fields) {
     if (const json::Array *T = F.Table ? O.getArray(F.Key) : nullptr) {
       const std::string What =
@@ -444,8 +469,10 @@ llvm::Error readSection(const json::Object &O, const char *Name,
 
 } // namespace
 
-double MachineModel::stridedNs(bool All, double Rows) const {
-  const auto &T = All ? StridedRowsAllNs : StridedRowsNs;
+double MachineModel::stridedNs(bool All, double Rows, bool Own) const {
+  const auto &T = All && Own && !StridedRowsOwnNs.empty() ? StridedRowsOwnNs
+                  : All ? StridedRowsAllNs
+                        : StridedRowsNs;
   if (T.empty())
     return All ? StridedAccessAllNs : StridedAccessNs;
   if (Rows < 0.0 || Rows >= T.back().first)
@@ -956,17 +983,22 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
     const bool Tables = !Machine.StridedRowsNs.empty();
     if (Tables && (StridedIter > 0.0 || Rho > 0.0)) {
       // One count per column length, in order (-1, unknown, first).
-      std::map<double, llvm::DenseSet<const Expr *>> ByRows;
+      // Keyed by (rows, own columns); own only matters with an own table.
+      const bool OwnTable = !Machine.StridedRowsOwnNs.empty();
+      std::map<std::pair<double, bool>, llvm::DenseSet<const Expr *>> ByRows;
       for (const Expr *E : Plan->Strided) {
         auto It = Plan->StridedRows.find(E);
-        ByRows[It == Plan->StridedRows.end() ? -1.0 : It->second].insert(E);
+        ByRows[{It == Plan->StridedRows.end() ? -1.0 : It->second,
+                OwnTable && Plan->StridedOwn.contains(E)}]
+            .insert(E);
       }
       // Per term of the work: the walks' ns, so that with symbolic work
       // the average matches Rho (the most walks per op over the leading
       // terms): max over K of sum_g SW_g[K] * ns_g / Work[K], over Rho.
       std::map<std::vector<std::string>, double> KSeq, KAll;
       double W = 0.0, WSeq = 0.0, WAll = 0.0;
-      for (const auto &[R, Set] : ByRows) {
+      for (const auto &[Key, Set] : ByRows) {
+        const auto &[R, IsOwn] = Key;
         WorkPoly G;
         WorkCounter GC(LoopOf, SymWork ? Plan->InnerTrips : NoTrips,
                        [](const FunctionDecl *) { return 0.0; }, G, {}, 1.0,
@@ -974,7 +1006,7 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
         GC.TraverseStmt(const_cast<Stmt *>(LI.Loop->getBody()));
         double N = 0.0;
         const double CSeq = Machine.stridedNs(false, R),
-                     CAll = Machine.stridedNs(true, R);
+                     CAll = Machine.stridedNs(true, R, IsOwn);
         for (const auto &[K, C] : G)
           if (IsLead(K)) {
             N += C;
@@ -987,7 +1019,8 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
         WSeq += N * CSeq;
         WAll += N * CAll;
         RowsText += std::string(RowsText.empty() ? "" : ", ") +
-                    (R < 0.0 ? std::string("unknown") : fmtNum(R));
+                    (R < 0.0 ? std::string("unknown") : fmtNum(R)) +
+                    (IsOwn ? " (own columns)" : "");
       }
       if (W > 0.0 && SymWork && Rho > 0.0) {
         double MSeq = 0.0, MAll = 0.0;
@@ -1562,6 +1595,24 @@ ProfitabilityAnalyzer::analyzeLoop(const LoopInfo &LI, const LoopSafety &Safety,
   return V;
 }
 
+bool naiveHostThreadsFromFlags() { return FlagNaiveHost == NaiveHost::Threads; }
+
+/// Phase 3.2 (-naive-host=threads): if the GPU is declined for this naive
+/// loop later on, it falls back to unguarded threads, not to the cost
+/// model's threads-vs-sequential decision.
+static void naiveHostThreads(ProfitabilityVerdict &V) {
+  if (FlagNaiveHost != NaiveHost::Threads)
+    return;
+  V.CpuGuardExpr.reset(); // no cost guard on the fallback either
+  if (V.CpuBeatsSeq)
+    return;
+  // CpuBeatsSeq now means "host threads allowed", as under all-cpu.
+  V.CpuBeatsSeq = true;
+  V.Reasons.push_back("naive policy: if the GPU is declined, host threads, "
+                      "unguarded (the cost model's threads-vs-sequential "
+                      "decision is not consulted)");
+}
+
 void ProfitabilityAnalyzer::applyPolicy(ProfitabilityVerdict &V) {
   if (PolicyMode == Policy::AllCpu) {
     if (!V.Evaluated) // never overrides the safety gate
@@ -1608,6 +1659,7 @@ void ProfitabilityAnalyzer::applyPolicy(ProfitabilityVerdict &V) {
     V.Reasons.push_back(
         "naive policy: agrees with the gated policy (unconditional "
         "GPU_OFFLOAD already)");
+    naiveHostThreads(V);
     return;
   }
 
@@ -1619,6 +1671,8 @@ void ProfitabilityAnalyzer::applyPolicy(ProfitabilityVerdict &V) {
   V.Target = OffloadTarget::GpuOffload;
   V.GuardExpr.reset();
   V.CpuGuardExpr.reset();
+  naiveHostThreads(V);
+  // Under -naive-host=gated (the old naive),
   // V.CpuBeatsSeq is deliberately left as priceLoop computed it: OmpRewriter
   // consults it independently (e.g. to decide whether a descending GPU loop
   // may degrade to a CPU pragma instead of being declined outright), and

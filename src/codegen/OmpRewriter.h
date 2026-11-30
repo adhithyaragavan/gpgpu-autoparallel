@@ -81,7 +81,8 @@
 // CPU-threaded loop is plainly correct OpenMP, and this pass degrades a
 // descending GpuOffload verdict to the CPU pragma instead of emitting
 // nothing, provided the verdict's own CpuBeatsSeq says host threading is a
-// target the cost model actually endorses. This is a stated substitution
+// target the cost model actually endorses (or, under -policy naive/all-cpu,
+// which don't consult it, that host threads are allowed). This is a stated substitution
 // (see RewriteSummary::Skipped), never a silent one, and it is the *only*
 // GPU decline that degrades — the macro-expansion and nested-loop declines
 // below are about the rewrite itself, not about map() extents, and apply
