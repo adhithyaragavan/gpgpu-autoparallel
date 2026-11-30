@@ -9,7 +9,59 @@
     "dram_bandwidth_gbs": 25.999,
     "single_core_dram_share": 0.483,
     "thread_start_us": 1.984,
-    "runtime_init_us": 300.811
+    "runtime_init_us": 300.811,
+    "strided_access_ns": [
+      [
+        256,
+        1.405
+      ],
+      [
+        512,
+        1.446
+      ],
+      [
+        1024,
+        2.684
+      ],
+      [
+        1536,
+        5.983
+      ],
+      [
+        2048,
+        7.664
+      ],
+      [
+        3072,
+        8.936
+      ]
+    ],
+    "strided_access_all_ns": [
+      [
+        256,
+        0.409
+      ],
+      [
+        512,
+        1.472
+      ],
+      [
+        1024,
+        3.744
+      ],
+      [
+        1536,
+        5.104
+      ],
+      [
+        2048,
+        4.853
+      ],
+      [
+        3072,
+        4.979
+      ]
+    ]
   },
   "gpu": {
     "kernel_launch_us": 9.747,
@@ -19,7 +71,7 @@
     "init_us": 295385.181
   },
   "device": "Tesla T4, 580.178.04\nTesla T4, 580.178.04",
-  "notes": "kaggle Tesla T4, host 4 vCPU; nvc -mp=gpu",
+  "notes": "kaggle Tesla T4, host 4 vCPU; nvc -mp=gpu; strided_ tables from the 2026-11-30 calibration (321b2c5, rows of 1000 doubles); the other fields stay at the 2026-11-28 values, so run 5 differs from run 4 only in column walks",
   "raw": {
     "threads": 4.0,
     "stream_1thread_gbs": 12.563541,
@@ -148,6 +200,58 @@
       "gbs": 4.786831769967791
     },
     "device_stream_gbs": 261.904603,
-    "device_ops_gops": 145.811145
+    "device_ops_gops": 145.811145,
+    "colwalk_1thread_ns_2026_11_30": [
+      [
+        256,
+        1.405052
+      ],
+      [
+        512,
+        1.44589
+      ],
+      [
+        1024,
+        2.683791
+      ],
+      [
+        1536,
+        5.982956
+      ],
+      [
+        2048,
+        7.663744
+      ],
+      [
+        3072,
+        8.935923
+      ]
+    ],
+    "colwalk_all_ns_2026_11_30": [
+      [
+        256,
+        0.409253
+      ],
+      [
+        512,
+        1.47248
+      ],
+      [
+        1024,
+        3.744288
+      ],
+      [
+        1536,
+        5.104079
+      ],
+      [
+        2048,
+        4.853397
+      ],
+      [
+        3072,
+        4.978933
+      ]
+    ]
   }
 }

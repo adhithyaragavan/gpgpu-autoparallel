@@ -4187,3 +4187,40 @@ Following the sweep (entry above), the user chose a table over a single cost at 
   - 2mm's own loop measured 1.4 ns against the table's 3.3 at 1100 rows (entry above).
 - New fixtures in `tests/strided.c`: s_param, s_mixed, s_two and s_step. New machine files in
   `tests/Inputs`: `strided_table.json`, plus three invalid ones. CI runs gated with the table.
+
+## 2026-11-30 — Phase 3.2 fifth T4 run (column-walk tables, 321b2c5 + `machine/kaggle-t4.json` tables)
+
+`eval/polybench/results/t4-large-5.csv` (Kaggle T4, 4 host threads). `machine/kaggle-t4.json` gained
+only the strided tables from the 2026-11-30 calibration; its other fields stay at the 2026-11-28
+values, so this run differs from run 4 only in how column walks are priced.
+
+| variant | geomean vs seq | run 4 |
+|---|---|---|
+| p05 (gated) | **1.45x** | 1.32x |
+| p05-warm | 1.46x | 1.33x |
+| p05-naive | 0.67x (27 of 30 ran) | 0.71x |
+| best of seq/p05/naive per kernel | 1.63x | 1.64x |
+
+- **Wins:** 2mm 0.61 → **2.79x** and 3mm 0.44 → **3.53x**, now on the GPU (2 and 3 launches; naive
+  3.23 and 3.90). syr2k 1.62 → 2.79, fdtd-2d 2.04 → 2.47, covariance 1.61 → 1.90, jacobi-2d 2.72 → 3.08.
+- **Correctness:** the strict builds of ludcmp and lu (`-Kieee -Mnofma -Mvect=noassoc`) are now
+  **exact**, which confirms the fp_diag result. Default-flag ludcmp still differs by 2.4e-9 (nvc
+  reassociation). symm naive differs by 2.2e-16 (tolerance).
+- **Regressions:** adi 2.04 → 1.15, gramschmidt 1.81 → 1.18, syrk 1.66 → 1.12, symm 1.13 → 0.99,
+  correlation 1.94 → 1.66 (mvt 1.93 → 1.74 may be noise). In each, a column-walk loop that run 4
+  threaded is now sequential, because threads are priced above one thread at 1000–1400 rows. Two
+  over-counts were found by inspection:
+  - **Triangular walks are priced at the declared extent.** syrk:83's `A[j][k]` under `j <= i` is
+    priced at 1200 rows, but averages 600 (also symm:94, correlation:113, gramschmidt). This is the
+    review's "known limit".
+  - **Accesses one cache line or one step apart count as separate walks.** adi:98's
+    `u[j][i-1]`, `u[j][i]`, `u[j][i+1]` and `v[j][i]`, `v[j+1][i]` count as 5 walks per iteration;
+    physically there are about 2 new lines.
+  - **Even so, adi's column sweep threaded faster in run 4.** At 1000 rows the all-threads table
+    (3.74 ns, above one thread's 2.68) may be too pessimistic for walks where threads take
+    different columns. Unverified.
+- **Naive timeouts** (syrk, syr2k, gramschmidt): naive offloads every loop it can, and takes gated's
+  decision for the rest. These kernels' outer loops can't go to the GPU, and gated now leaves them
+  sequential, so naive puts GPU pragmas on their inner loops: about 1.2M launches. In run 4 the
+  outer loops were CPU-threaded under both policies. Naive thus depends on the cost model's CPU
+  decisions.
