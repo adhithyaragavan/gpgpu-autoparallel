@@ -61,6 +61,32 @@
         3072,
         4.979
       ]
+    ],
+    "strided_access_own_ns": [
+      [
+        256,
+        0.412
+      ],
+      [
+        512,
+        1.531
+      ],
+      [
+        1024,
+        3.864
+      ],
+      [
+        1536,
+        4.374
+      ],
+      [
+        2048,
+        4.565
+      ],
+      [
+        3072,
+        4.17
+      ]
     ]
   },
   "gpu": {
@@ -71,7 +97,7 @@
     "init_us": 295385.181
   },
   "device": "Tesla T4, 580.178.04\nTesla T4, 580.178.04",
-  "notes": "kaggle Tesla T4, host 4 vCPU; nvc -mp=gpu; strided_ tables from the 2026-11-30 calibration (321b2c5, rows of 1000 doubles); the other fields stay at the 2026-11-28 values, so run 5 differs from run 4 only in column walks",
+  "notes": "kaggle Tesla T4, host 4 vCPU; nvc -mp=gpu; strided_ tables from the 2026-11-30 calibration (321b2c5, rows of 1000 doubles); the other fields stay at the 2026-11-28 values, so run 5 differs from run 4 only in column walks; strided_access_own_ns from the 2026-12-01 calibration (74c274a), nothing else taken from it, so run 6 differs from run 5 only in naive (-naive-host) and own columns",
   "raw": {
     "threads": 4.0,
     "stream_1thread_gbs": 12.563541,
@@ -251,6 +277,84 @@
       [
         3072,
         4.978933
+      ]
+    ],
+    "colwalk_own_ns_2026_12_01": [
+      [
+        256,
+        0.412316
+      ],
+      [
+        512,
+        1.530828
+      ],
+      [
+        1024,
+        3.863733
+      ],
+      [
+        1536,
+        4.374023
+      ],
+      [
+        2048,
+        4.56487
+      ],
+      [
+        3072,
+        4.169659
+      ]
+    ],
+    "colwalk_1thread_ns_2026_12_01": [
+      [
+        256,
+        1.411008
+      ],
+      [
+        512,
+        1.462248
+      ],
+      [
+        1024,
+        2.413385
+      ],
+      [
+        1536,
+        4.749356
+      ],
+      [
+        2048,
+        6.932552
+      ],
+      [
+        3072,
+        8.009441
+      ]
+    ],
+    "colwalk_all_ns_2026_12_01": [
+      [
+        256,
+        0.445397
+      ],
+      [
+        512,
+        1.236196
+      ],
+      [
+        1024,
+        3.034383
+      ],
+      [
+        1536,
+        4.049593
+      ],
+      [
+        2048,
+        4.031552
+      ],
+      [
+        3072,
+        4.180104
       ]
     ]
   }

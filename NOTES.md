@@ -4259,3 +4259,32 @@ both runs, and the sequential baseline drifts up to 29% between Kaggle sessions.
   which is rare. Linearized `L[k*N + i]` is never own, which only loses precision.
 - **Against overfitting** (agent's advice, adopted): after run 6 the model is frozen, results are
   reported with `-strided` on and off, and checked on a dataset size or app not used for tuning.
+
+### 2026-12-01 — Own-column calibration: no cheaper than shared columns
+
+Kaggle calibration (74c274a), all threads, ns per iteration (total time / total iterations):
+
+| rows | one thread | all, shared columns | all, own columns |
+|---:|---:|---:|---:|
+| 256 | 1.411 | 0.445 | 0.412 |
+| 512 | 1.462 | 1.236 | 1.531 |
+| 1024 | 2.413 | 3.034 | 3.864 |
+| 1536 | 4.749 | 4.050 | 4.374 |
+| 2048 | 6.933 | 4.032 | 4.565 |
+| 3072 | 8.009 | 4.180 | 4.170 |
+
+The hypothesis behind C was that threads on their own columns walk faster than threads on shared
+ones. These numbers don't support it: own is about the same as shared, and slower at 512-1024 rows.
+A plausible explanation, not tested: the cost is per page, not per cache line. A thread walking any
+column touches every row's page, whichever columns it owns. Four hyperthreads on two cores share
+each core's TLB.
+- Only `strided_access_own_ns` is merged into `machine/kaggle-t4.json` (the other strided tables
+  stay at 2026-11-30, so run 6 is comparable). Gated decisions on PolyBench LARGE: **0 changes** vs
+  run 5. adi:98 and gramschmidt:97 are priced 2.6 ns per walk on one thread and 3.7 ns on all
+  threads, so they stay sequential.
+- That contradicts run 4, where adi's threads measured 2.04x and gramschmidt's 1.81x (no `-strided`).
+  The pure walk benchmark therefore predicts 2mm and 3mm (one FMA per walk step) but not adi or
+  gramschmidt. Possible causes, untested: hardware prefetch of a single column; divisions in the op
+  count priced as one flop each, which makes the walk look dominant. Per the freeze plan, this is
+  reported as a limitation rather than modelled further: run 6 tests naive (B). The code for C stays
+  (no-op unless the key is present).
