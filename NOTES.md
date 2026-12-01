@@ -4288,3 +4288,31 @@ each core's TLB.
   count priced as one flop each, which makes the walk look dominant. Per the freeze plan, this is
   reported as a limitation rather than modelled further: run 6 tests naive (B). The code for C stays
   (no-op unless the key is present).
+
+### 2026-12-01 — Sixth T4 run (50d1fda): naive without the cost model
+
+`results/t4-large-6.csv` (Kaggle, PolyBench LARGE). Gated decisions are identical to run 5 (checked
+on the Mac). Sequential times are 10-25% faster this session, so speedups move by session noise.
+
+- **Gated:** 1.42x geomean (run 5: 1.45x; run 4 without `-strided`: 1.32x). All rewrites are
+  exact or within known FP tolerance. ludcmp's default build differs by 2.4e-9, as before (nvc
+  reassociation); both strict builds (`-Kieee -Mnofma -Mvect=noassoc`) are exact.
+- **Naive:** 0.72x, 30 of 30 complete (run 5: 0.67x over 27; syrk, syr2k and gramschmidt timed
+  out). With `-naive-host=threads` they now take 2.04x, 2.06x and 1.33x.
+- **Where naive beats gated, gated's `-strided` decision is the likely cause:**
+
+  | kernel | naive | gated | what naive does |
+  |---|---:|---:|---|
+  | adi | 1.95x | 1.14x | host threads, 1 launch |
+  | syrk | 2.04x | 1.16x | host threads |
+  | gramschmidt | 1.33x | 1.06x | |
+  | trmm | 2.07x | 1.03x | 999 launches |
+  | symm | 1.90x | 1.04x | 1000 launches |
+
+  These match the column-walk model's mispredictions (own-column entry above).
+  - correlation (1.72x vs 1.35x), covariance (2.06x vs 1.63x), 2mm, 3mm and mvt are also faster
+    under naive.
+  - Gated wins wherever naive launches per time step: doitgen, fdtd-2d, heat-3d, jacobi-*, lu,
+    ludcmp, durbin, atax, gesummv.
+- The model is frozen here. For the poster: gated vs naive vs the CPU-only baseline, `-strided`
+  on/off (runs 5 and 6 vs run 4), and the column-walk limitation stated with these kernels.
