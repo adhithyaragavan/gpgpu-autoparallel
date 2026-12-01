@@ -368,6 +368,9 @@ struct LoopAccesses {
   /// Variables declared inside the analyzed loop (body or header clauses):
   /// an array among them is private to each iteration.
   llvm::DenseSet<const clang::VarDecl *> DeclaredInLoop;
+  /// Phase 3.2: RootIV is declared outside the loop and its address is
+  /// taken somewhere in the function (a pointer could read it).
+  bool RootIVAddressTaken = false;
   /// The analyzed loop's iteration space can't be trusted (its variable, or
   /// an enclosing one, is written inside it): every access is non-affine.
   bool Poisoned = false;

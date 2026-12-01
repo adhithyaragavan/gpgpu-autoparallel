@@ -2631,6 +2631,9 @@ LoopAccesses AffineAnalyzer::analyzeLoop(size_t Index) {
   Coll.TraverseStmt(const_cast<Expr *>(FS->getInc()));
   Coll.TraverseStmt(const_cast<Stmt *>(FS->getBody()));
   Coll.finishAssumptions();
+  Out.RootIVAddressTaken =
+      Out.RootIV && !Out.DeclaredInLoop.count(Out.RootIV) &&
+      C.FunctionAddressTaken.count(Out.RootIV);
   return Out;
 }
 

@@ -59,6 +59,8 @@ enum class AliasProof {
   Types,     ///< incompatible element types (strict aliasing)
   Restrict,  ///< a `restrict` pointer parameter
   Callers,   ///< every call of the function passes disjoint objects
+  Lifetime,  ///< Phase 3.2: an object created inside each iteration vs a
+             ///< field path loaded from memory the loop doesn't change
   Unproven,  ///< may overlap: needs a run-time check
 };
 
@@ -93,6 +95,9 @@ struct LoopDependence {
   /// Pairs skipped because their base is declared inside the loop (private
   /// to each iteration).
   unsigned PrivatePairsSkipped = 0;
+  /// Phase 3.2: reads of unnamed memory accepted because the loop writes
+  /// only objects created inside each iteration (FreshWritesOnly).
+  unsigned FreshUnknownReads = 0;
 
   /// The loop runs at most one iteration (constant span smaller than the
   /// step), so no dependence can be carried.
@@ -113,8 +118,24 @@ struct LoopDependence {
 /// RootStep: the analyzed loop's step (LoopInfo::Step), used to reject
 /// distances that are not a multiple of it.
 /// Alias: null assumes differently named bases never overlap (pre-1.6).
+/// FreshWritesOnly (Phase 3.2, -iter-locals): the caller vouches that the
+/// loop writes no memory outside A.Accesses but its own non-address-taken
+/// scalars (callees write no globals, their pointer writes are composed into
+/// A, the root variable's address isn't taken). Then, when every write in A
+/// is to an object created inside the iteration, a read of memory the
+/// analysis can't name can't meet another iteration's write: no pointer
+/// formed outside an iteration reaches an object created in it, and the
+/// objects of other iterations are not alive when it runs.
 LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
-                                   const AliasOracle *Alias = nullptr);
+                                   const AliasOracle *Alias = nullptr,
+                                   bool FreshWritesOnly = false);
+
+/// Phase 3.2: V is an object (not a pointer) with automatic storage declared
+/// inside the analyzed loop: each iteration has its own.
+bool freshObject(const clang::ValueDecl *V, const LoopAccesses &A);
+
+/// -iter-locals (Phase 3.2, default on).
+bool iterLocalsFromFlags();
 
 /// Smallest and largest value S takes while the analyzed loop runs, with the
 /// loop's own and inner loops' variables at the ends of their ranges, in

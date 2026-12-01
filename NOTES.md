@@ -4316,3 +4316,110 @@ on the Mac). Sequential times are 10-25% faster this session, so speedups move b
     ludcmp, durbin, atax, gesummv.
 - The model is frozen here. For the poster: gated vs naive vs the CPU-only baseline, `-strided`
   on/off (runs 5 and 6 vs run 4), and the column-walk limitation stated with these kernels.
+
+### 2026-12-01 — Phase 3.2 XSBench vs expert; objects created inside each iteration (`-iter-locals`)
+
+**Setup** (`eval/xsbench/`): `fetch_xsbench.sh` pins ANL-CESAR/XSBench at ba08e52
+(openmp-threading). `run.py` strips every `#pragma omp` line (each becomes an empty line, so loops
+keep their line numbers), runs P05 on the six files together (gated, `-machine machine/m4.json`),
+prints the coverage table (`results/coverage.txt`), builds seq / expert / p05 with the same
+compiler and flags (`-O3 -fopenmp -DOPENMP`; only the pragmas differ) and times five
+configurations. Every parallel run's verification checksum must equal the sequential one.
+
+**First look: 1 of 5 expert loops.** The expert annotates five `parallel for` loops
+(GridInit.c:141 hash-grid init; Simulation.c:46 event lookups, :146 history particles, :736
+opt1 sampling, :805 opt1 lookups) plus the quicksort's tasks (not loop constructs; P05 emits
+loop pragmas only). P05 got only :736. The three lookup loops failed for the same two reasons:
+- `unknown-base`: the callee `calculate_micro_xs` reads the grid through `low`/`high`, pointers it
+  computes (`low = &nuclide_grids[...]`), and the loop writes something;
+- `pointer-overlap`: `seed` and `macro_xs_vector` (declared in the loop body, written by callees
+  through `&seed` / the array argument) against the field paths `SD.nuclide_grid` etc.
+Everything those loops write is created inside the iteration (plus the `verification`
+reduction).
+
+**Rule** (`-iter-locals`, default on; `freshObject` in DependenceTest.cpp): an object declared in
+the loop body with automatic storage that is not a pointer, reference, parameter or volatile
+is a new object in every iteration. C semantics: no pointer formed before an iteration began
+points into it, and a pointer into another iteration's object is dangling (dereferencing it is
+undefined behaviour, which the analysis assumes absent, like strict aliasing).
+1. *Unnamed reads.* When every write access is to such an object, a read through a pointer the
+   analysis can't name can't meet another iteration's write. Needed besides (`FreshWritesOnly`,
+   computed in SafetyAnalysis): summaries mode (callee writes through pointers are composed into
+   the accesses), no reachable callee with `WritesGlobal` or `HasUnknownWrite`, and the root
+   counter not address-taken when declared outside (`LoopAccesses::RootIVAddressTaken`). The
+   loop's other written scalars need nothing more: ScalarAnalysis never privatizes a global or an
+   address-taken variable. Unnamed *writes* still make the loop UNKNOWN.
+2. *Lifetime proof* (`AliasProof::Lifetime`, "one is created inside each iteration"): a field
+   path whose root is not declared in the loop (its value is loaded from memory the loop can't
+   change, FieldPath's invariance) against a fresh object. Only when the existing proofs fail, so
+   pairs already proven keep their label. Only in SafetyAnalysis's oracle: DataRegions and
+   Hoisting call `proof()` directly, which is fine while paths have no map() sections (reviewer's
+   note 2: they won't see the proof if paths ever become mappable).
+These loops never reach the GPU: fresh bases make `GpuMappable` false and unnamed bases or paths
+have no map() section (checked under `-policy naive`).
+
+**Fixture** `tests/iterlocals.{c,test}` + `eval/runtime/iterlocals_main.c` (in CI, host and
+`OFFLOAD=1`): 3 SAFE loops (XSBench's event and history shapes; a pointer parameter), 7 twins
+that must stay rejected (an outer write; a callee writing a global; a callee static; the
+counter's address taken; a pointer declared in the loop into an outer buffer; a static in the
+loop; `n_slots`, whose only reason is an unnamed read of the written array through a pointer
+table). Mutation: accepting unnamed reads whatever the writes makes `n_slots` SAFE: MISMATCH at
+-O2 in `check_parallel.sh`, and lit fails (the first twin tried, `n_outwrite`, also has an alias
+reason, so it didn't isolate the rule).
+
+**Evidence.** `-iter-locals=off` is byte-identical to f2b1a76 (report and rewrite) on all
+fixtures and benchmarks, the 30 PolyBench kernels (LARGE) and XSBench, under 11 flag sets
+(default, `-ipa=coarse`, `-alias=assume`, `-policy naive`, `-whole-program`, kaggle-t4 machine,
+`-maps=bound`, `-hoist=off`, `-cpu-branches=off`, `-gpu-alias-checks=off`, `-fp-reductions`),
+except one corrected message (below). With the rule on, nothing changes outside XSBench: no
+fixture, benchmark or PolyBench loop moves. lit 43/43.
+
+**Adversarial review** (separate agent, ~70 attack loops: arrays of pointers declared in the
+loop, structs/unions holding pointers, writes through copies of the table struct, callee
+pointer tricks and recursion, cross-file imports, address-taken counters and outer scalars,
+paths whose pointer the loop changes, GPU under naive): **no false SAFE**. Fixed: the map()
+decline message called every non-array local "a pointer set inside the loop" (`seed` is an
+`unsigned long`); it now says "a variable declared inside the loop" for non-pointers. This also
+corrects one pre-existing line in `tests/summaries.c`'s report (`'t'` is a `long`), the only
+off-mode difference (its CHECK line in `tests/summaries.c` updated: a reason-text change on a
+SAFE loop). Noted, not changed: a fresh array read before it is written gets an
+indeterminate value in both builds (already accepted by name before this change).
+
+**Coverage after:** 4 of 5 expert loops (:46, :146, :736, :805, all CPU_PARALLEL with a
+reduction where the expert has one). Missed: GridInit.c:141 (`SD.index_grid[e * in.n_isotopes +
+i]` is non-affine: a symbolic coefficient times the counter; and `SD.index_grid` vs
+`SD.nuclide_grid` unproven). It runs in initialization only with `-G hash`, outside XSBench's
+timed kernel. P05 also parallelizes GridInit.c:85 (the unionized-grid copy) that the expert
+leaves sequential. The expert's quicksort tasks (opt1) are out of P05's scope.
+
+**Timing on the M4** (`results/m4.csv`, `-O3`, 5 repetitions interleaving the variants, min;
+XSBench's own kernel "Runtime", initialization excluded). **Every one of the 40 parallel runs has
+the sequential checksum.** Caveat: the machine was not quiet: the 1-minute load average was 7-15
+throughout from other desktop activity, so absolute speedups are depressed (a smoke run on a
+quieter machine gave 5.5x vs 5.75x for event-unionized at T10) and repetitions of one binary
+spread by up to 2x. Ratios between P05 and the expert are the usable result; rerun on a quiet
+machine before quoting absolutes.
+
+| config | T | expert | P05 | P05 / expert |
+|---|---:|---:|---:|---:|
+| event, unionized, small | 4 | 3.80x | 2.64x | 0.70 |
+| event, unionized, small | 10 | 3.77x | 3.93x | 1.04 |
+| event, hash, large | 4 | 2.22x | 2.20x | 0.99 |
+| event, hash, large | 10 | 2.97x | 2.91x | 0.98 |
+| history, unionized, small | 4 | 3.09x | 3.11x | 1.01 |
+| history, unionized, small | 10 | 4.20x | 4.03x | 0.96 |
+| event, opt1 (-k 1), small | 4 | 2.24x | 1.39x | 0.62 |
+| event, opt1 (-k 1), small | 10 | 3.61x | 1.49x | 0.41 |
+| event, nuclide, small | 4 | 2.73x | 2.53x | 0.93 |
+| event, nuclide, small | 10 | 3.82x | 3.65x | 0.95 |
+
+- On the baseline kernels (event and history, all three grid types) P05 is at 0.93-1.04 of the
+  expert, except event-unionized at T4 (0.70; an earlier, also loaded run gave 1.01 there, so
+  this one is within the noise until rerun). Difference in the pragmas: the expert uses
+  `schedule(dynamic,100)`, P05 the default static schedule. Untested hypothesis for any real gap
+  at T4: static chunks on the M4's mixed performance/efficiency cores.
+- opt1 loses (0.41-0.62) for the expected reason: its timed region includes the two key-value
+  quicksorts, which the expert parallelizes with `task`s; P05 does loops only (and the sort is
+  recursive). Its lookup and sampling loops are matched.
+- The hash-grid init loop P05 misses is outside the timed kernel; wall time including init is
+  in the CSV (hash: expert 13.7 s, P05 14.2 s at T4).

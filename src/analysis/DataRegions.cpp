@@ -675,7 +675,11 @@ RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
     if (A.DeclaredInLoop.count(VD) && VD->getType()->isArrayType())
       continue; // private to each iteration: a local on the device
     if (A.DeclaredInLoop.count(VD)) {
-      Fail(quoted(VD) + " is a pointer set inside the loop");
+      // Phase 3.2: a scalar whose address a callee is handed (`&seed`) is
+      // no pointer, but has no section either.
+      Fail(quoted(VD) + (VD->getType()->isPointerType()
+                             ? " is a pointer set inside the loop"
+                             : " is a variable declared inside the loop"));
       continue;
     }
     // Phase 2.5: a non-affine access needs a bound on every dimension.

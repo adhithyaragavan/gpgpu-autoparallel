@@ -1,0 +1,49 @@
+# Phase 3.2 objects created inside each iteration (tests/iterlocals.c pins
+# the default verdicts).
+#
+# 1. The report says which rule settled the unnamed reads and the pairs.
+RUN: %p05 %S/iterlocals.c -- %cflags | FileCheck --check-prefix=ON %s
+ON-LABEL: iterlocals.c:98:3
+ON: safety     : SAFE
+ON: deps       : 0 pair(s), 0 independent; 10 on loop-private arrays skipped; 9 read(s) of unnamed memory: the loop writes only objects created inside each iteration
+ON: alias      : 'seed' and 't.grid' can't overlap (one is created inside each iteration)
+ON: alias      : 'v' and 't.grid' can't overlap (one is created inside each iteration)
+ON-LABEL: iterlocals.c:152:3
+ON: safety     : SAFE
+ON: read(s) of unnamed memory
+ON: alias      : 'seed' and 't->grid' can't overlap (one is created inside each iteration)
+ON-LABEL: iterlocals.c:231:3
+ON: safety     : SAFE
+ON: read(s) of unnamed memory
+# The twins: the rule never applies when something outlives the iteration.
+ON-LABEL: iterlocals.c:272:3
+ON: safety     : UNKNOWN
+ON: reads memory this analysis cannot name
+ON: 'out' and 't.grid' may overlap
+ON-LABEL: iterlocals.c:471:3
+ON: safety     : UNSAFE
+ON: 'v' and 't.grid' may overlap
+#
+# 2. -iter-locals=off: the unnamed reads and the path pairs block every
+# loop again (the ablation baseline; byte-identical to f2b1a76).
+RUN: %p05 %S/iterlocals.c -iter-locals=off -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-LABEL: iterlocals.c:98:3
+OFF: safety     : UNKNOWN
+OFF: reads memory this analysis cannot name
+OFF: 'seed' and 't.grid' may overlap
+OFF-NOT: read(s) of unnamed memory
+OFF-LABEL: iterlocals.c:152:3
+OFF: safety     : UNKNOWN
+OFF-LABEL: iterlocals.c:231:3
+OFF: safety     : UNKNOWN
+OFF: reads memory this analysis cannot name
+OFF-NOT: one is created inside each iteration
+#
+# 3. n_slots: the one twin whose only reason is the unnamed read (it reads
+# the array the loop writes through a pointer table): stays UNKNOWN.
+RUN: %p05 %S/iterlocals.c -- %cflags | FileCheck --check-prefix=SLOTS %s
+SLOTS-LABEL: iterlocals.c:499:3
+SLOTS: safety     : UNKNOWN
+SLOTS-NEXT: R *slots[i] reads memory this analysis cannot name
+SLOTS-NOT: - {{.*}}
+SLOTS: deps       : 1 pair(s), 1 independent (1 SIV); 2 on loop-private arrays skipped{{$}}

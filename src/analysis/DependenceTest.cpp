@@ -1,6 +1,9 @@
 #include "analysis/DependenceTest.h"
 
+#include "analysis/Profitability.h"
+
 #include "llvm/ADT/SmallVector.h"
+#include "llvm/Support/CommandLine.h"
 
 #include <cstdlib>
 #include <numeric>
@@ -424,6 +427,35 @@ bool exactlyRootIV(const ArrayAccess &X, const LoopAccesses &A) {
 
 } // namespace
 
+namespace {
+enum class IterLocals { On, Off };
+} // namespace
+
+static llvm::cl::opt<IterLocals> FlagIterLocals(
+    "iter-locals",
+    llvm::cl::desc("Objects declared inside the loop are created anew in "
+                   "each iteration (Phase 3.2)"),
+    llvm::cl::values(
+        clEnumValN(IterLocals::On, "on",
+                   "no pointer from outside the iteration reaches them "
+                   "(default)"),
+        clEnumValN(IterLocals::Off, "off",
+                   "no such proof (ablation baseline)")),
+    llvm::cl::init(IterLocals::On), llvm::cl::cat(optionCategory()));
+
+bool iterLocalsFromFlags() { return FlagIterLocals == IterLocals::On; }
+
+bool freshObject(const clang::ValueDecl *V, const LoopAccesses &A) {
+  const auto *VD = llvm::dyn_cast_or_null<clang::VarDecl>(V);
+  if (!VD || fieldPath(VD))
+    return false;
+  VD = VD->getCanonicalDecl();
+  const clang::QualType T = VD->getType();
+  return A.DeclaredInLoop.count(VD) && VD->hasLocalStorage() &&
+         !llvm::isa<clang::ParmVarDecl>(VD) && !T->isPointerType() &&
+         !T->isReferenceType() && !T.isVolatileQualified();
+}
+
 llvm::StringRef toString(AliasProof P) {
   switch (P) {
   case AliasProof::Distinct:
@@ -434,6 +466,8 @@ llvm::StringRef toString(AliasProof P) {
     return "restrict";
   case AliasProof::Callers:
     return "every call passes disjoint objects";
+  case AliasProof::Lifetime:
+    return "one is created inside each iteration";
   case AliasProof::Unproven:
     return "unproven";
   }
@@ -604,7 +638,8 @@ bool accessBounds(const ArrayAccess &X, size_t Dim, const LoopAccesses &A,
 }
 
 LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
-                                   const AliasOracle *Alias) {
+                                   const AliasOracle *Alias,
+                                   bool FreshWritesOnly) {
   LoopDependence D;
   auto Note = [&D](DepOutcome O, RejectCategory Cat, std::string Text) {
     if (O > D.Outcome)
@@ -675,6 +710,13 @@ LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
     return Facts;
   };
 
+  // Phase 3.2: every write is to an object of the iteration's own.
+  const bool WritesFresh =
+      FreshWritesOnly && iterLocalsFromFlags() && !A.RootIVAddressTaken &&
+      llvm::all_of(A.Accesses, [&](const ArrayAccess &X) {
+        return !writes(X) || (!X.BaseMayAlias && freshObject(X.Base, A));
+      });
+
   // Accesses whose base can't be named.
   for (const ArrayAccess &X : A.Accesses) {
     if (X.Base)
@@ -682,6 +724,8 @@ LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
     if (writes(X))
       Note(DepOutcome::Unknown, RejectCategory::UnknownBase, "cannot tell what " + describe(X) +
                                     " writes (" + X.NonAffineReason + ")");
+    else if (AnyWrite && WritesFresh)
+      ++D.FreshUnknownReads;
     else if (AnyWrite)
       Note(DepOutcome::Unknown, RejectCategory::UnknownBase,
            describe(X) + " reads memory this analysis cannot name (" +
@@ -870,6 +914,10 @@ std::string dependenceSummary(const LoopDependence &D) {
   if (D.PrivatePairsSkipped)
     S += "; " + std::to_string(D.PrivatePairsSkipped) +
          " on loop-private arrays skipped";
+  if (D.FreshUnknownReads)
+    S += "; " + std::to_string(D.FreshUnknownReads) +
+         " read(s) of unnamed memory: the loop writes only objects created "
+         "inside each iteration";
   return S;
 }
 

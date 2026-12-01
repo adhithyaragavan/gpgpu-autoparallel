@@ -800,11 +800,35 @@ LoopSafety SafetyAnalyzer::analyzeLoop(const LoopInfo &LI,
   }
 
   // Array/pointer accesses: can two iterations touch the same element?
-  AliasOracle Oracle = [&](const ValueDecl *A, const ValueDecl *B) {
-    return Alias->proof(Fn, A, B);
+  // Phase 3.2: a field path's value is loaded from memory the loop doesn't
+  // change (FieldPath), so it was formed before the iteration began and
+  // can't point into an object created in it.
+  auto PathVsFresh = [&](const ValueDecl *P, const ValueDecl *L) {
+    const FieldPath *FP = fieldPath(P);
+    return FP && FP->Root &&
+           !All->DeclaredInLoop.count(FP->Root->getCanonicalDecl()) &&
+           freshObject(L, *All);
   };
+  AliasOracle Oracle = [&](const ValueDecl *A, const ValueDecl *B) {
+    const AliasProof P = Alias->proof(Fn, A, B);
+    if (P == AliasProof::Unproven && iterLocalsFromFlags() &&
+        (PathVsFresh(A, B) || PathVsFresh(B, A)))
+      return AliasProof::Lifetime;
+    return P;
+  };
+  // Phase 3.2: what testLoopDependences needs to trust that A lists every
+  // write but the loop's own scalars (which ScalarAnalysis never privatizes
+  // when their address is taken, nor when they are globals).
+  bool FreshWritesOnly = Precise && Fn;
+  for (const FunctionDecl *Callee : LI.Callees)
+    ForEachReachable(Callee, [&](const FunctionDecl *,
+                                 const FunctionEffects &E) {
+      if (E.WritesGlobal || E.HasUnknownWrite)
+        FreshWritesOnly = false;
+    });
   LoopDependence Dep = testLoopDependences(*All, LI.Step ? *LI.Step : 1,
-                                           Fn ? &Oracle : nullptr);
+                                           Fn ? &Oracle : nullptr,
+                                           FreshWritesOnly);
   if (Dep.Outcome == DepOutcome::Dependent)
     escalate(Safety.Verdict, SafetyVerdict::Unsafe);
   else if (Dep.Outcome == DepOutcome::Unknown)

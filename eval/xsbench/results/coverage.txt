@@ -1,0 +1,20 @@
+Expert constructs in XSBench openmp-threading (ba08e52) and P05 there
+
+  GridInit.c:141  omp parallel for                                        missed   UNKNOWN SEQUENTIAL: non-affine-subscript, pointer-overlap
+  Simulation.c:46   omp parallel for schedule(dynamic,100) reduction(+:verification) MATCHED  CPU_PARALLEL if (in.lookups >= 8192)
+  Simulation.c:146  omp parallel for schedule(dynamic, 100) reduction(+:verification) MATCHED  CPU_PARALLEL if (in.particles >= 8192)
+  Simulation.c:596  omp task                                                not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:598  omp task                                                not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:613  omp parallel num_threads(numThreads)                    not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:615  omp single nowait                                       not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:654  omp task                                                not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:656  omp task                                                not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:671  omp parallel num_threads(numThreads)                    not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:673  omp single nowait                                       not a loop construct (P05 emits loop pragmas only)
+  Simulation.c:736  omp parallel for schedule(dynamic, 100)                 MATCHED  CPU_PARALLEL if (in.lookups >= 32768)
+  Simulation.c:805  omp parallel for schedule(dynamic,100) reduction(+:verification) MATCHED  CPU_PARALLEL if (offset + num_samples_per_mat[m] >= 16384)
+
+Expert loop constructs matched: 4 of 5
+Loops P05 parallelizes that the expert does not: 1
+  GridInit.c:85   in grid_init_do_not_profile: CPU_PARALLEL if (SD.length_unionized_energy_array >= 524288)
+P05 loops analyzed: 32, SAFE 8

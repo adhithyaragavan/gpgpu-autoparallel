@@ -30,3 +30,6 @@ demo/*.omp.c
 # Phase 2.5 item 4: fetched PolyBench and build products
 eval/llm_baseline/work/
 eval/polybench/work/
+
+# Phase 3.2: fetched XSBench and build products
+eval/xsbench/work/
