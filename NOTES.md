@@ -4423,3 +4423,30 @@ machine before quoting absolutes.
   recursive). Its lookup and sampling loops are matched.
 - The hash-grid init loop P05 misses is outside the timed kernel; wall time including init is
   in the CSV (hash: expert 13.7 s, P05 14.2 s at T4).
+
+### 2026-12-02 — XSBench timing rerun on a quiet machine (supersedes the table above)
+
+Same harness and binaries as 8c4b560 (`results/m4.csv` replaced). Other apps closed: load 1.6 at
+the start, up to ~6 from the 10-thread runs themselves. Min of 5 interleaved repetitions;
+medians are within 4% of the mins except event-hash-large (memory-bound, spread up to 1.6x).
+All 20 parallel rows have the sequential checksum.
+
+| config | T | expert | P05 | P05 / expert |
+|---|---:|---:|---:|---:|
+| event, unionized, small | 4 | 3.78x | 3.72x | 0.98 |
+| event, unionized, small | 10 | 5.68x | 5.52x | 0.97 |
+| event, hash, large | 4 | 3.66x | 3.59x | 0.98 |
+| event, hash, large | 10 | 5.08x | 4.87x | 0.96 |
+| history, unionized, small | 4 | 3.85x | 3.83x | 0.99 |
+| history, unionized, small | 10 | 6.14x | 5.91x | 0.96 |
+| event, opt1 (-k 1), small | 4 | 3.26x | 1.68x | 0.52 |
+| event, opt1 (-k 1), small | 10 | 5.08x | 1.80x | 0.35 |
+| event, nuclide, small | 4 | 4.01x | 3.80x | 0.95 |
+| event, nuclide, small | 10 | 5.19x | 5.09x | 0.98 |
+
+- Baseline kernels: P05 at **0.95-0.99 of the expert** at both thread counts. The 0.70 at T4 in
+  the loaded run was noise. By medians, event-hash-large at T10 has P05 ahead (4.88 s vs 5.27 s),
+  so the 2-5% gaps are at the edge of the noise; the remaining candidate difference is the
+  expert's `schedule(dynamic,100)` vs P05's static schedule (not tested).
+- opt1: 0.52 / 0.35, unchanged in kind: the expert's task-parallel quicksorts are in the timed
+  region and P05 leaves them sequential (Amdahl: P05's opt1 hardly gains from 4 to 10 threads).
