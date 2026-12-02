@@ -4450,3 +4450,33 @@ All 20 parallel rows have the sequential checksum.
   expert's `schedule(dynamic,100)` vs P05's static schedule (not tested).
 - opt1: 0.52 / 0.35, unchanged in kind: the expert's task-parallel quicksorts are in the timed
   region and P05 leaves them sequential (Amdahl: P05's opt1 hardly gains from 4 to 10 threads).
+
+### 2026-12-02 — Phase 3.2 CoMD vs expert: harness and baseline
+
+`eval/comd/fetch_comd.sh` pins ECP-copa/CoMD 3d48396; `eval/comd/run.py` strips the 15
+`omp parallel for` pragmas of src-openmp (the expert version; its force loops are already
+restructured to gather form, full neighbour sets, `nbrBoxes` table), runs P05 on all 14 files at
+once (default and `-fp-reductions`), prints coverage, builds seq/expert/p05/p05-fp
+(-O3 -std=c99 -DDOUBLE -fopenmp, no MPI) and times CoMD's `loop` timer. Correctness: every
+energy-table row within relative 1e-9 of the sequential run, atom counts exact.
+
+**Baseline (P05 at 72f940b):** 0 of 15 expert loops matched by default, 2 of 15 with
+`-fp-reductions` (initAtoms.c:219 computeVcm, timestep.c:108 kineticEnergy, both guarded at
+`nLocalBoxes >= 524288`, never true). Smoke timing (1 rep, T4, 40^3 lattice, 100 steps;
+`results/m4-baseline-smoke.csv`): expert 3.02x (LJ) / 3.08x (EAM) over seq, P05 1.0x; all
+energies agree.
+
+Blockers by loop (from the reports, `results/coverage.txt`):
+- SAFE but SEQUENTIAL (timestep.c:72, initAtoms.c:175) and the two guarded reductions: the inner
+  loop's trip count is `nAtoms[iBox]` (data-dependent, up to 64), priced as one iteration.
+- pointer-overlap between pointer fields of the same struct (`atoms->f` vs `atoms->U`,
+  `pot->dfEmbed` vs `pot->rhobar`, `s->species` vs `atoms->p`): same element type, no run-time
+  check possible. Each field is set once, from its own `comdMalloc` call.
+- `zeroReal3(s->atoms->f[ii])`: a row of a 2-D array as an argument is not substituted.
+- `interpolate()`'s `const real_t *tt = table->values` (a callee-local copy of a field).
+- `s->boxes->nbrBoxes[iBox][jTmp]`: an unnamed `int` read in loops that write only doubles.
+- Force loops' inner `for (iOff = 64*iBox; iOff < iBox*64 + nIBox; iOff++)` with
+  `nIBox = nAtoms[iBox]` (not the `B[iv]` form the bound inspector knows).
+- initAtoms.c:195: calls (`mkSeed`/`lcg61`) disable the bound inspector; initAtoms.c:124: the
+  local array `vShift` vs a field path.
+- timestep.c:153 calls `qsort` (out of scope).

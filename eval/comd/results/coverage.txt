@@ -1,0 +1,73 @@
+Expert constructs in CoMD src-openmp (3d48396) and P05 there
+
+  eam.c:239  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base
+  eam.c:250  omp parallel for reduction(+:etot)
+      p05     missed   UNSAFE SEQUENTIAL: fp-reduction, pointer-overlap, unknown-base, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base, unproven-dependence
+  eam.c:305  omp parallel for reduction(+:etot)
+      p05     missed   UNSAFE SEQUENTIAL: fp-reduction, pointer-overlap, unknown-base, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base, unproven-dependence
+  eam.c:328  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base, unproven-dependence
+  initAtoms.c:124  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+  initAtoms.c:152  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+  initAtoms.c:175  omp parallel for
+      p05     missed   SAFE SEQUENTIAL
+      p05-fp  missed   SAFE SEQUENTIAL
+  initAtoms.c:195  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: unproven-dependence
+  initAtoms.c:219  omp parallel for reduction(+:v0) reduction(+:v1) reduction(+:v2) reduction(+:v3)
+      p05     missed   UNSAFE SEQUENTIAL: fp-reduction
+      p05-fp  MATCHED  CPU_PARALLEL if (s->boxes->nLocalBoxes >= 524288)
+  ljForce.c:158  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: unknown-base
+      p05-fp  missed   UNKNOWN SEQUENTIAL: unknown-base
+  ljForce.c:173  omp parallel for reduction(+:ePot)
+      p05     missed   UNSAFE SEQUENTIAL: fp-reduction, pointer-overlap, unknown-base, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unknown-base, unproven-dependence
+  timestep.c:72   omp parallel for
+      p05     missed   SAFE SEQUENTIAL
+      p05-fp  missed   SAFE SEQUENTIAL
+  timestep.c:86   omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+      p05-fp  missed   UNKNOWN SEQUENTIAL: pointer-overlap, unproven-dependence
+  timestep.c:108  omp parallel for reduction(+:kenergy)
+      p05     missed   UNSAFE SEQUENTIAL: fp-reduction
+      p05-fp  MATCHED  CPU_PARALLEL if (s->boxes->nLocalBoxes >= 524288)
+  timestep.c:153  omp parallel for
+      p05     missed   UNKNOWN SEQUENTIAL: opaque-callee, unknown-base
+      p05-fp  missed   UNKNOWN SEQUENTIAL: opaque-callee, unknown-base
+
+p05: expert loop constructs matched: 0 of 15
+p05: loops P05 parallelizes that the expert does not: 9
+  eam.c:467  in initInterpolationObject: CPU_PARALLEL if (n >= 2097152)
+  eam.c:693  in eamReadSetfl: CPU_PARALLEL if (nR >= 524288)
+  eam.c:798  in eamReadFuncfl: CPU_PARALLEL if (nR >= 262144)
+  parallel.c:118  in addIntParallel: CPU_PARALLEL if (count >= 4194304)
+  parallel.c:128  in addRealParallel: CPU_PARALLEL if (count >= 2097152)
+  parallel.c:138  in addDoubleParallel: CPU_PARALLEL if (count >= 2097152)
+  parallel.c:148  in maxIntParallel: CPU_PARALLEL if (count >= 4194304)
+  parallel.c:159  in minRankDoubleParallel: CPU_PARALLEL if (count >= 524288)
+  parallel.c:172  in maxRankDoubleParallel: CPU_PARALLEL if (count >= 524288)
+p05: loops analyzed: 114, SAFE 23
+
+p05-fp: expert loop constructs matched: 2 of 15
+p05-fp: loops P05 parallelizes that the expert does not: 9
+  eam.c:467  in initInterpolationObject: CPU_PARALLEL if (n >= 2097152)
+  eam.c:693  in eamReadSetfl: CPU_PARALLEL if (nR >= 524288)
+  eam.c:798  in eamReadFuncfl: CPU_PARALLEL if (nR >= 262144)
+  parallel.c:118  in addIntParallel: CPU_PARALLEL if (count >= 4194304)
+  parallel.c:128  in addRealParallel: CPU_PARALLEL if (count >= 2097152)
+  parallel.c:138  in addDoubleParallel: CPU_PARALLEL if (count >= 2097152)
+  parallel.c:148  in maxIntParallel: CPU_PARALLEL if (count >= 4194304)
+  parallel.c:159  in minRankDoubleParallel: CPU_PARALLEL if (count >= 524288)
+  parallel.c:172  in maxRankDoubleParallel: CPU_PARALLEL if (count >= 524288)
+p05-fp: loops analyzed: 114, SAFE 27
