@@ -566,6 +566,22 @@ RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
           !Inner->Step || *Inner->Step == 0 ||
           !LI.Loop->getSourceRange().fullyContains(FS->getSourceRange()))
         continue;
+      // Phase 3.2 (-box-work): an inner loop whose bound an inspector
+      // checks: its average trips, summed before the loop. The sum reads
+      // the table, so the loop is never hoisted (InspectedWork).
+      {
+        auto BA = llvm::find_if(A.Assumptions, [&](const BoundAssumption &B) {
+          return B.Inner == FS && !B.MeanTrips.empty();
+        });
+        if (BA != A.Assumptions.end()) {
+          TripFactor T;
+          T.Scale = 1.0 / static_cast<double>(std::abs(*Inner->Step));
+          T.Text = BA->MeanTrips;
+          Plan.InnerTrips[FS] = T;
+          Plan.InspectedWork = true;
+          continue;
+        }
+      }
       // The loop's own range first: `j = i .. i + 3` is 4 whatever i is.
       // Widened only when its length still varies inside the loop.
       std::optional<AffineExpr> D;

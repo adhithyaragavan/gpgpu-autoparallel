@@ -1,0 +1,27 @@
+# Phase 3.2 CoMD force-loop rules (tests/offsets.c pins the default verdicts).
+#
+# 1. -box-offsets=off: an inner loop `i = M*b; i < M*b + X` gets no bound
+#    inspector, so box b's slots may reach box b + 1's.
+RUN: %p05 -box-offsets=off %S/offsets.c -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-LABEL: offsets.c:54:3
+OFF: safety     : UNKNOWN
+OFF: could not prove W U[i] independent
+OFF-LABEL: offsets.c:169:3
+OFF: safety     : UNKNOWN
+
+# 2. -typed-reads=false: a row of an `int **` table is unnamed memory a
+#    double write could alias.
+RUN: %p05 -typed-reads=false %S/offsets.c -- %cflags | FileCheck --check-prefix=TYPED %s
+TYPED-LABEL: offsets.c:54:3
+TYPED: safety     : UNKNOWN
+TYPED: R nbr[b][t] reads memory this analysis cannot name
+TYPED-LABEL: offsets.c:281:3
+TYPED: safety     : UNKNOWN
+TYPED: R tab[b][0] reads memory this analysis cannot name
+
+# 3. -box-work=false: the guard prices each inner loop as one iteration
+#    (no p05_trips sum), and the rewrite emits no p05_trips helper.
+RUN: %p05 -box-work=false %S/offsets.c -- %cflags | FileCheck --check-prefix=WORK %s
+WORK-LABEL: offsets.c:169:3
+WORK: safety     : SAFE
+WORK: profitability : CPU_PARALLEL if (nb >= {{[0-9]+}}){{$}}

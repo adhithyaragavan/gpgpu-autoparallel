@@ -8,13 +8,15 @@
    fetch_comd.sh at a pinned commit). Each pragma line becomes an empty line,
    so every loop keeps its line number. CoMD_info.h (made by CoMD's Makefile)
    is written with fixed contents.
-2. Run P05 on all the stripped files together (cross-file calls resolved),
-   gated, with -machine machine/m4.json, writing a rewrite and -reasons; once
+2. Run P05 on all the stripped files together (cross-file calls resolved;
+   -whole-program, since they are all of CoMD without MPI), gated, with
+   -machine machine/m4.json, writing a rewrite and -reasons; once
    by default and once with -fp-reductions (the expert's reductions are all
    floating point; P05 keeps them behind that flag by default).
 3. Coverage: for each loop the expert annotated, P05's verdict and target
    there (or its rejection categories), for both runs; also loops P05
-   parallelizes that the expert does not.
+   parallelizes that the expert does not (pragmas the rewrite emits: none
+   inside another parallelized loop).
 4. Build seq (stripped), expert (the originals), p05 and p05-fp with the same
    compiler and flags (-O3 -std=c99 -DDOUBLE -fopenmp, no MPI). Each run's
    energy table (total, potential, kinetic energy and temperature every
@@ -130,7 +132,9 @@ def p05(variant, flags):
     shutil.copytree(os.path.join(WORK, "seq"), src)
     reasons = os.path.join(src, "reasons.jsonl")
     files = cfiles(src)
-    r = run([TOOL, "-rewrite", "-machine=" + MACHINE, "-reasons=" + reasons] + flags + files +
+    # -whole-program: the inputs are all of CoMD (no MPI, no other files).
+    r = run([TOOL, "-rewrite", "-whole-program", "-machine=" + MACHINE,
+             "-reasons=" + reasons] + flags + files +
             ["--", "-std=c99", "-DDOUBLE", "-I" + CLANG_INC] + SYSROOT, cwd=src)
     if r.returncode != 0:
         sys.exit("p05tool failed: " + r.stderr[-600:])
@@ -188,8 +192,32 @@ def coverage(expert, runs):
     expert_loops = {(n, l) for n, _, l, _ in expert if l}
     for v, (loops, report) in runs.items():
         lines.append(f"{v}: expert loop constructs matched: {matched[v]} of {nloops}")
-        extra = [d for d in loops if d["target"] in ("CPU_PARALLEL", "GPU_OFFLOAD")
-                 and (d["file"], d["line"]) not in expert_loops]
+        # Only pragmas the rewrite emits: a loop inside a parallelized loop
+        # gets none (its parent's pragma covers it).
+        par = {(d["file"], d["line"]) for d in loops
+               if d["target"] in ("CPU_PARALLEL", "GPU_OFFLOAD")}
+        parent = {}
+        key = None
+        for ln in report.splitlines():
+            h = re.match(r"\S*?([^/\s]+\.c):(\d+):\d+$", ln)
+            if h:
+                key = (h.group(1), int(h.group(2)))
+                continue
+            m = re.match(r"\s*nest\s*: depth \d+, parent (\d+):", ln)
+            if m and key:
+                parent[key] = int(m.group(1))
+
+        def covered(f, line):
+            seen = set()
+            while (f, line) in parent and line not in seen:
+                seen.add(line)
+                line = parent[(f, line)]
+                if (f, line) in par:
+                    return True
+            return False
+        extra = [d for d in loops if (d["file"], d["line"]) in par
+                 and (d["file"], d["line"]) not in expert_loops
+                 and not covered(d["file"], d["line"])]
         lines.append(f"{v}: loops P05 parallelizes that the expert does not: {len(extra)}")
         for d in extra:
             lines.append(f"  {d['file']}:{d['line']:<4} in {d['function']}: "

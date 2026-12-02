@@ -445,6 +445,15 @@ static llvm::cl::opt<IterLocals> FlagIterLocals(
 
 bool iterLocalsFromFlags() { return FlagIterLocals == IterLocals::On; }
 
+static llvm::cl::opt<bool> FlagTypedReads(
+    "typed-reads",
+    llvm::cl::desc("A read of memory the analysis can't name is no hazard "
+                   "when no write in the loop has a type that may alias it "
+                   "(strict aliasing; Phase 3.2; default on)"),
+    llvm::cl::init(true), llvm::cl::cat(optionCategory()));
+
+bool typedReadsFromFlags() { return FlagTypedReads; }
+
 bool freshObject(const clang::ValueDecl *V, const LoopAccesses &A) {
   const auto *VD = llvm::dyn_cast_or_null<clang::VarDecl>(V);
   if (!VD || fieldPath(VD))
@@ -468,6 +477,8 @@ llvm::StringRef toString(AliasProof P) {
     return "every call passes disjoint objects";
   case AliasProof::Lifetime:
     return "one is created inside each iteration";
+  case AliasProof::Allocation:
+    return "pointer fields that only ever hold allocations of their own";
   case AliasProof::Unproven:
     return "unproven";
   }
@@ -637,9 +648,88 @@ bool accessBounds(const ArrayAccess &X, size_t Dim, const LoopAccesses &A,
   return true;
 }
 
+namespace {
+/// Phase 3.2 (-box-offsets): an inner variable v whose range is
+/// [L, L + D] with L mentioning the analyzed loop's variable (and otherwise
+/// only names fixed while it runs) and D a constant: v = L + t, t in
+/// [0, D]. The copy this returns has every subscript and range in terms of
+/// t (keyed by v itself), so the tests see the analyzed loop's variable
+/// that L carries (`MAXATOMS * b + t`). Nullopt when there is no such
+/// variable, or a substitution overflows.
+std::optional<LoopAccesses> offsetNormalized(const LoopAccesses &A) {
+  if (!A.RootIV || !boxOffsetsFromFlags())
+    return std::nullopt;
+  llvm::SmallVector<std::pair<const VarDecl *, AffineExpr>, 4> Subst;
+  for (const auto &[V, R] : A.Ranges) {
+    if (V == A.RootIV || llvm::is_contained(A.OuterIVs, V) ||
+        A.SiblingRanges.count(V) || !R.Lo || !R.Hi ||
+        R.Lo->coeff(A.RootIV) == 0)
+      continue;
+    if (llvm::any_of(R.Lo->IVTerms, [&](const auto &T) {
+          return T.first != A.RootIV &&
+                 !llvm::is_contained(A.OuterIVs, T.first);
+        }))
+      continue;
+    AffineExpr Span = *R.Hi;
+    if (!addScaled(Span, *R.Lo, -1) || !Span.isConstant() || Span.Const < 0)
+      continue;
+    Subst.push_back({V, *R.Lo});
+  }
+  if (Subst.empty())
+    return std::nullopt;
+  // Deterministic order (Ranges is keyed by pointer).
+  llvm::sort(Subst, [](const auto &X, const auto &Y) {
+    return X.first->getBeginLoc() < Y.first->getBeginLoc();
+  });
+  auto Apply = [&](AffineExpr &E) {
+    for (const auto &[V, Lo] : Subst)
+      if (const int64_t K = E.coeff(V); K != 0 && !addScaled(E, Lo, K))
+        return false;
+    return true;
+  };
+  // Every affine expression that mentions a substituted variable: the
+  // subscripts (of non-affine accesses too) and the leaves of value bounds
+  // (`i / 2`), which valueBounds reads through the new ranges.
+  std::function<bool(ValueBound &)> ApplyVB = [&](ValueBound &B) {
+    if (B.K == ValueBound::Op::Affine && !Apply(B.E))
+      return false;
+    return llvm::all_of(B.Ops, ApplyVB);
+  };
+  LoopAccesses N = A;
+  for (ArrayAccess &X : N.Accesses) {
+    for (AffineExpr &S : X.Subscripts)
+      if (!Apply(S))
+        return std::nullopt;
+    if (!llvm::all_of(X.Bounds, ApplyVB))
+      return std::nullopt;
+  }
+  for (auto &[W, R] : N.Ranges) {
+    if (llvm::any_of(Subst, [&](const auto &P) { return P.first == W; })) {
+      AffineExpr Span = *R.Hi;
+      addScaled(Span, *R.Lo, -1);
+      R.Lo = AffineExpr();
+      R.Hi = Span;
+      continue;
+    }
+    if ((R.Lo && !Apply(*R.Lo)) || (R.Hi && !Apply(*R.Hi)))
+      return std::nullopt;
+  }
+  for (auto &[W, Rs] : N.SiblingRanges)
+    for (IVRange &R : Rs)
+      if ((R.Lo && !Apply(*R.Lo)) || (R.Hi && !Apply(*R.Hi)))
+        return std::nullopt;
+  return N;
+}
+} // namespace
+
 LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
                                    const AliasOracle *Alias,
-                                   bool FreshWritesOnly) {
+                                   bool FreshWritesOnly,
+                                   const TypesApartFn *TypesApart) {
+  // Phase 3.2: inner variables offset by the analyzed loop's (-box-offsets).
+  if (std::optional<LoopAccesses> N = offsetNormalized(A))
+    return testLoopDependences(*N, RootStep, Alias, FreshWritesOnly,
+                               TypesApart);
   LoopDependence D;
   auto Note = [&D](DepOutcome O, RejectCategory Cat, std::string Text) {
     if (O > D.Outcome)
@@ -726,6 +816,12 @@ LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
                                     " writes (" + X.NonAffineReason + ")");
     else if (AnyWrite && WritesFresh)
       ++D.FreshUnknownReads;
+    else if (AnyWrite && FreshWritesOnly && TypesApart &&
+             typedReadsFromFlags() && !A.RootIVAddressTaken && X.E &&
+             llvm::all_of(A.Accesses, [&](const ArrayAccess &W) {
+               return !writes(W) || (W.E && (*TypesApart)(W, X));
+             }))
+      ++D.TypedUnknownReads;
     else if (AnyWrite)
       Note(DepOutcome::Unknown, RejectCategory::UnknownBase,
            describe(X) + " reads memory this analysis cannot name (" +
@@ -918,6 +1014,9 @@ std::string dependenceSummary(const LoopDependence &D) {
     S += "; " + std::to_string(D.FreshUnknownReads) +
          " read(s) of unnamed memory: the loop writes only objects created "
          "inside each iteration";
+  if (D.TypedUnknownReads)
+    S += "; " + std::to_string(D.TypedUnknownReads) +
+         " read(s) of unnamed memory of a type no write in the loop has";
   return S;
 }
 

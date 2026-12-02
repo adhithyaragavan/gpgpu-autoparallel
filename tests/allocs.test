@@ -1,0 +1,19 @@
+# Phase 3.2 field allocation classes (tests/allocs.c pins the default
+# verdicts, with -whole-program).
+#
+# 1. -field-allocs=false: the species read (an indirect subscript) can't be
+#    checked at run time, and pairs of double arrays need a run-time check.
+RUN: %p05 -whole-program -field-allocs=false %S/allocs.c -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-LABEL: allocs.c:78:3
+OFF: safety     : UNKNOWN
+OFF: 's->spc' and 's->at->r' may overlap
+OFF-LABEL: allocs.c:125:3
+OFF: safety     : SAFE
+OFF: alias      : 's->at->U' and 's->at->f' may overlap: checked at run time
+
+# 2. Without -whole-program the assignments seen are not all of them: no
+#    classes.
+RUN: %p05 %S/allocs.c -- %cflags | FileCheck --check-prefix=PART %s
+PART-LABEL: allocs.c:78:3
+PART: safety     : UNKNOWN
+PART: 's->spc' and 's->at->r' may overlap

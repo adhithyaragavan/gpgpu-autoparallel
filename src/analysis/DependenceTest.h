@@ -61,6 +61,8 @@ enum class AliasProof {
   Callers,   ///< every call of the function passes disjoint objects
   Lifetime,  ///< Phase 3.2: an object created inside each iteration vs a
              ///< field path loaded from memory the loop doesn't change
+  Allocation, ///< Phase 3.2 (-field-allocs): pointer fields that only hold
+               ///< allocations of their own (FieldAllocs.h)
   Unproven,  ///< may overlap: needs a run-time check
 };
 
@@ -98,6 +100,9 @@ struct LoopDependence {
   /// Phase 3.2: reads of unnamed memory accepted because the loop writes
   /// only objects created inside each iteration (FreshWritesOnly).
   unsigned FreshUnknownReads = 0;
+  /// Phase 3.2 (-typed-reads): reads of unnamed memory accepted because no
+  /// write in the loop has a type that may alias theirs.
+  unsigned TypedUnknownReads = 0;
 
   /// The loop runs at most one iteration (constant span smaller than the
   /// step), so no dependence can be carried.
@@ -126,9 +131,19 @@ struct LoopDependence {
 /// analysis can't name can't meet another iteration's write: no pointer
 /// formed outside an iteration reaches an object created in it, and the
 /// objects of other iterations are not alive when it runs.
+/// TypesApart (Phase 3.2, -typed-reads; needs FreshWritesOnly): may a
+/// write and a read of these types touch the same memory? Strict aliasing:
+/// a read of unnamed memory whose type no write in A may alias can't see
+/// another iteration's write.
+using TypesApartFn =
+    std::function<bool(const ArrayAccess &Write, const ArrayAccess &Read)>;
 LoopDependence testLoopDependences(const LoopAccesses &A, int64_t RootStep,
                                    const AliasOracle *Alias = nullptr,
-                                   bool FreshWritesOnly = false);
+                                   bool FreshWritesOnly = false,
+                                   const TypesApartFn *TypesApart = nullptr);
+
+/// -typed-reads (Phase 3.2, default on).
+bool typedReadsFromFlags();
 
 /// Phase 3.2: V is an object (not a pointer) with automatic storage declared
 /// inside the analyzed loop: each iteration has its own.

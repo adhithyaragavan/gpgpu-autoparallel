@@ -570,6 +570,16 @@ void OmpRewriter::finalize() {
     scan(B);
   std::string Defs;
   for (const std::string &H : Helpers) {
+    // Phase 3.2 (-box-work): the sum of an inner loop's trip counts.
+    if (llvm::StringRef(H).starts_with("p05_trips_")) {
+      std::string Type = H.substr(std::strlen("p05_trips_"));
+      std::replace(Type.begin(), Type.end(), '_', ' ');
+      Defs += "static double " + H + "(const " + Type +
+              " *b, __INTPTR_TYPE__ lo, __INTPTR_TYPE__ hi, __INTPTR_TYPE__ k) "
+              "{ double s = 0.0; for (__INTPTR_TYPE__ i = lo; i <= hi; i++) "
+              "if (b[i] > k) s += (double)b[i] - (double)k; return s; }\n";
+      continue;
+    }
     const bool All = llvm::StringRef(H).starts_with("p05_all_le_");
     if (!All && !llvm::StringRef(H).starts_with("p05_any_gt_"))
       continue;

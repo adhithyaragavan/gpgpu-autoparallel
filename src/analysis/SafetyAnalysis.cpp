@@ -826,9 +826,23 @@ LoopSafety SafetyAnalyzer::analyzeLoop(const LoopInfo &LI,
       if (E.WritesGlobal || E.HasUnknownWrite)
         FreshWritesOnly = false;
     });
+  // Phase 3.2 (-typed-reads): by the types of the objects touched (a
+  // composed access's own, in its callee), under the same rule as
+  // DependenceTest's field pairs.
+  const TypesApartFn TypesApart = [&](const ArrayAccess &W,
+                                      const ArrayAccess &R) {
+    if (W.Kind == AccessKind::AddressTaken ||
+        R.Kind == AccessKind::AddressTaken || !strictlyTyped(W) ||
+        !strictlyTyped(R))
+      return false;
+    const QualType TW = accessedType(W), TR = accessedType(R);
+    return Fn && !TW.isNull() && !TR.isNull() &&
+           !scalarTypesMayAlias(TW, TR, Fn->getASTContext());
+  };
   LoopDependence Dep = testLoopDependences(*All, LI.Step ? *LI.Step : 1,
                                            Fn ? &Oracle : nullptr,
-                                           FreshWritesOnly);
+                                           FreshWritesOnly,
+                                           Fn ? &TypesApart : nullptr);
   if (Dep.Outcome == DepOutcome::Dependent)
     escalate(Safety.Verdict, SafetyVerdict::Unsafe);
   else if (Dep.Outcome == DepOutcome::Unknown)

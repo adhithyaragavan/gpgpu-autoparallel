@@ -63,6 +63,19 @@ static llvm::cl::opt<OnOff> FlagBoundChecks(
 
 bool boundChecksFromFlags() { return FlagBoundChecks == OnOff::On; }
 
+static llvm::cl::opt<OnOff> FlagBoxOffsets(
+    "box-offsets",
+    llvm::cl::desc("Bound inspector for inner loops `v = S; v < S + X` "
+                   "(S affine in the loop's variable, X a loaded bound or a "
+                   "local copy of one) (Phase 3.2)"),
+    llvm::cl::values(
+        clEnumValN(OnOff::On, "on", "X <= S's stride, checked (default)"),
+        clEnumValN(OnOff::Off, "off",
+                   "only `v = c; v < B[b]` (ablation baseline)")),
+    llvm::cl::init(OnOff::On), llvm::cl::cat(optionCategory()));
+
+bool boxOffsetsFromFlags() { return FlagBoxOffsets == OnOff::On; }
+
 static llvm::cl::opt<OnOff> FlagFieldScalars(
     "field-scalars",
     llvm::cl::desc("Integer struct fields the loop can't change are symbols "
@@ -710,7 +723,7 @@ llvm::StringSet<> eagerDerefs(const ForStmt *FS, bool CondOnly = false) {
 /// Does every iteration of Root's body reach the loop Inner: is it in the
 /// body's statement list (or a block in it), with nothing before it that
 /// could jump, call or loop?
-bool reachedEveryIteration(const ForStmt *Root, const ForStmt *Inner) {
+bool reachedEveryIteration(const ForStmt *Root, const Stmt *Inner) {
   struct Finder : RecursiveASTVisitor<Finder> {
     const Stmt *Target = nullptr;
     bool Calls = false, Found = false;
@@ -1850,8 +1863,29 @@ private:
     }
     Out.Ranges[V] = R;
     // Phase 2.5: an inner loop's loaded bound may become an assumption.
-    if (!Bound && RootIndex != NoRoot && L.Loop != C.Root)
-      Pending.push_back(&L);
+    if (!Bound && RootIndex != NoRoot && L.Loop != C.Root) {
+      PendingLoop P;
+      P.L = &L;
+      // Phase 3.2 (-box-offsets): `v = S; v < S + X`, S built and X not.
+      const auto *Add =
+          L.BoundExpr
+              ? dyn_cast<BinaryOperator>(L.BoundExpr->IgnoreParenImpCasts())
+              : nullptr;
+      if (boxOffsetsFromFlags() && Start && !Start->isConstant() && Add &&
+          Add->getOpcode() == BO_Add)
+        for (int Side = 0; Side < 2 && !P.OffsetX; ++Side) {
+          AffineExpr SA, Neg = *Start;
+          std::string W;
+          if (B.build(Side ? Add->getRHS() : Add->getLHS(), SA, W) &&
+              AffineBuilder::scale(Neg, -1, W) &&
+              AffineBuilder::add(SA, Neg, W) && SA.isConstant() &&
+              SA.Const == 0) {
+            P.Start = Start;
+            P.OffsetX = Side ? Add->getLHS() : Add->getRHS();
+          }
+        }
+      Pending.push_back(P);
+    }
   }
 
   /// Phase 2.5: Out.Assumptions, from the inner loops whose bound could not
@@ -1863,14 +1897,50 @@ private:
     auto Root = Out.Ranges.find(Out.RootIV);
     if (Root == Out.Ranges.end() || !Root->second.Exact)
       return;
-    for (const LoopInfo *L : Pending) {
+    for (const PendingLoop &PL : Pending) {
+      const LoopInfo *L = PL.L;
       const VarDecl *V = canon(L->InductionVar);
-      if (!L->Start || !L->Step || *L->Step != 1 ||
+      // Phase 3.2: the offset form `v = S; v < S + X` (-box-offsets).
+      const bool Offset = PL.OffsetX && !L->Start;
+      if ((!L->Start && !Offset) || !L->Step || *L->Step != 1 ||
           (L->CmpOp != BO_LT && L->CmpOp != BO_LE) || !L->BoundExpr)
         continue;
+      // What must be reached every iteration: the inner loop, or (offset
+      // form, X a local copy) the copy's declaration.
+      const Stmt *Reached = L->Loop;
+      const Expr *BoundE = Offset ? PL.OffsetX : L->BoundExpr;
+      if (Offset) {
+        // A stride: S's coefficient of the analyzed loop's variable; the
+        // inner loop must step nothing else.
+        if (!L->Linked.empty() || PL.Start->coeff(Out.RootIV) <= 0 ||
+            PL.Start->coeff(Out.RootIV) == std::numeric_limits<int64_t>::max())
+          continue;
+        // X a local copy of the bound: `int n = B[b];`, never written.
+        if (const VarDecl *Copy = asVar(BoundE)) {
+          auto D = C.Facts.DeclaredHere.find(Copy);
+          std::string W;
+          if (D == C.Facts.DeclaredHere.end() || !D->second->getInit() ||
+              !Copy->hasLocalStorage() || isa<ParmVarDecl>(Copy) ||
+              !Copy->getType()->isIntegerType() ||
+              otherWrites(Copy, C.Facts, {}, C, W))
+            continue;
+          DynTypedNodeList Ps = C.Ctx.getParents(*D->second);
+          const auto *DS = Ps.empty() ? nullptr : Ps[0].get<DeclStmt>();
+          if (!DS)
+            continue;
+          Reached = DS;
+          BoundE = D->second->getInit();
+        }
+      }
       const auto *ASE =
-          dyn_cast<ArraySubscriptExpr>(L->BoundExpr->IgnoreParenImpCasts());
+          dyn_cast<ArraySubscriptExpr>(BoundE->IgnoreParenImpCasts());
       if (!ASE || !ASE->getType()->isIntegerType())
+        continue;
+      // The local copy converts B[b] to its own type: only a copy that
+      // keeps every value (same type) bounds the loop like B[b] would.
+      if (Reached != L->Loop &&
+          !C.Ctx.hasSameUnqualifiedType(asVar(PL.OffsetX)->getType(),
+                                        ASE->getType()))
         continue;
       // The condition compares in the converted type: an unsigned one
       // reads a negative element as huge, which a signed check passes.
@@ -1904,8 +1974,33 @@ private:
             return Eager.contains(K);
           }))
         continue;
-      if (!reachedEveryIteration(C.Root, L->Loop))
+      if (!reachedEveryIteration(C.Root, Reached))
         continue;
+      if (Offset) {
+        // v in [S, S + M - 1] while X <= M (X <= M - 1 for <=).
+        const int64_t M = PL.Start->coeff(Out.RootIV);
+        BoundAssumption BA;
+        BA.IV = V;
+        BA.Inner = L->Loop;
+        BA.Bound = ASE;
+        BA.Start = 0;
+        BA.Limit = L->CmpOp == BO_LT ? M : M - 1;
+        BA.TripBase = L->CmpOp == BO_LT ? 0 : -1;
+        BA.Range.Lo = *PL.Start;
+        BA.Range.Hi = *PL.Start;
+        if (__builtin_add_overflow(BA.Range.Hi->Const, M - 1,
+                                   &BA.Range.Hi->Const))
+          continue;
+        const llvm::StringSet<> InnerKeys = eagerDerefs(L->Loop);
+        for (const ArrayAccess &A : Out.Accesses)
+          if (const FieldPath *P = fieldPath(A.Base))
+            if (llvm::all_of(P->DerefKeys, [&](const std::string &K) {
+                  return Eager.contains(K) || InnerKeys.contains(K);
+                }))
+              BA.InnerEager.insert(P->Decl);
+        Out.Assumptions.push_back(std::move(BA));
+        continue;
+      }
       // The stride: the smallest coefficient of the analyzed loop's variable
       // next to the inner one in a subscript.
       int64_t M = 0;
@@ -1926,6 +2021,9 @@ private:
       BA.Bound = ASE;
       BA.Start = *L->Start;
       BA.Limit = L->CmpOp == BO_LT ? Top + 1 : Top;
+      BA.TripBase = L->CmpOp == BO_LT || *L->Start == INT64_MIN
+                        ? *L->Start
+                        : *L->Start - 1;
       BA.Range.Lo = AffineExpr();
       BA.Range.Lo->Const = *L->Start;
       BA.Range.Hi = AffineExpr();
@@ -2583,7 +2681,13 @@ private:
   /// Phase 2.5: `p->buf` of an array member a path access already covers.
   llvm::DenseSet<const MemberExpr *> ConsumedMembers;
   /// Phase 2.5: inner loops whose bound could not be built (recordRange).
-  std::vector<const LoopInfo *> Pending;
+  /// Phase 3.2: with OffsetX, the bound is Start + OffsetX (-box-offsets).
+  struct PendingLoop {
+    const LoopInfo *L = nullptr;
+    std::optional<AffineExpr> Start;
+    const Expr *OffsetX = nullptr;
+  };
+  std::vector<PendingLoop> Pending;
   /// Phase 2.5: eagerDerefs of the analyzed loop, and why the last field
   /// path pathBase() parsed was refused (empty when it wasn't).
   llvm::StringSet<> Eager;

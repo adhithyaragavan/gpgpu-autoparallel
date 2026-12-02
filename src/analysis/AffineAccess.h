@@ -141,6 +141,9 @@ bool sizeBoundsFromFlags();
 bool fieldBasesFromFlags();
 /// -bound-checks (Phase 2.5; default on): BoundAssumption.
 bool boundChecksFromFlags();
+/// -box-offsets (Phase 3.2; default on): the offset form of an inspected
+/// inner loop, `v = S; v < S + X` (BoundAssumption).
+bool boxOffsetsFromFlags();
 /// -field-scalars (Phase 2.5; default on): FieldPath::Scalar symbols.
 bool fieldScalarsFromFlags();
 /// -tri-ranges / -sibling-ranges (Phase 2.5; default on): boundingRange.
@@ -340,6 +343,11 @@ struct BoundAssumption {
   const clang::ArraySubscriptExpr *Bound = nullptr;
   int64_t Start = 0;
   int64_t Limit = 0;
+  /// Phase 3.2: the inner loop runs max(B[b + k] - TripBase, 0) times.
+  int64_t TripBase = 0;
+  /// Phase 3.2 (-box-work): AliasAnalyzer::boundMeanTrips' text, set once
+  /// the inspector is in place; empty when it couldn't be written.
+  std::string MeanTrips;
   IVRange Range;
   /// Field paths every first iteration of the inner loop dereferences: a
   /// check may evaluate them behind a test that some box isn't empty

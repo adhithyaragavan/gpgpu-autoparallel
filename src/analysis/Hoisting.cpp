@@ -907,6 +907,11 @@ struct HoistPlanner::Impl {
     }
     if (M.empty())
       return Fail("its GPU loops map no arrays");
+    // Phase 3.2 (-box-work): a guard that sums a table at run time reads
+    // memory the region may hold on the device; it can't be part of C.
+    for (int K : Sites)
+      if (Plans[K]->InspectedWork)
+        return Fail("a GPU loop's work guard sums a table at run time");
     for (const VarDecl *B : M)
       if (B->getType()->isPointerType() && !isa<ParmVarDecl>(B))
         return Fail(quoted(B) + " is a local or global pointer: what else "

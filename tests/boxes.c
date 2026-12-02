@@ -35,7 +35,7 @@ double rng(int k);
 
 // advanceVelocity: the box loop, bounded by a parameter.
 void b_velocity(struct sim *s, int nBoxes, double dt) {
-  // CHECK: boxes.c:[[#LOOP0:@LINE+35]]:3{{$}}
+  // CHECK: boxes.c:[[#LOOP0:@LINE+36]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 1 child loop(s), perfect nest{{$}}
@@ -69,7 +69,8 @@ void b_velocity(struct sim *s, int nBoxes, double dt) {
   // CHECK: alias      : 'ii' stays below 64: its loop's bound checked at run time{{$}}
   // CHECK: alias guard: (((__INTPTR_TYPE__)nBoxes - 1) >= 0 && p05_all_le_int(s->boxes->nAtoms, 0, ((__INTPTR_TYPE__)nBoxes - 1), 64)) && (((__INTPTR_TYPE__)nBoxes - 1) >= 0 && p05_any_gt_int(s->boxes->nAtoms, 0, ((__INTPTR_TYPE__)nBoxes - 1), 0) && ((__INTPTR_TYPE__)s->atoms->p + ((8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1) ? 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1)) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 2 + 1) ? (8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1) ? 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1)) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 2 + 1)) <= (__INTPTR_TYPE__)s->atoms->f + ((8 * ((0) * 3 + 0) < 8 * ((0) * 3 + 1) ? 8 * ((0) * 3 + 0) : 8 * ((0) * 3 + 1)) < 8 * ((0) * 3 + 2) ? (8 * ((0) * 3 + 0) < 8 * ((0) * 3 + 1) ? 8 * ((0) * 3 + 0) : 8 * ((0) * 3 + 1)) : 8 * ((0) * 3 + 2)) || (__INTPTR_TYPE__)s->atoms->f + ((8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1) ? 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1)) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 2 + 1) ? (8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) > 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1) ? 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 0 + 1) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 1 + 1)) : 8 * (((64 * (__INTPTR_TYPE__)nBoxes - 1)) * 3 + 2 + 1)) <= (__INTPTR_TYPE__)s->atoms->p + ((8 * ((0) * 3 + 0) < 8 * ((0) * 3 + 1) ? 8 * ((0) * 3 + 0) : 8 * ((0) * 3 + 1)) < 8 * ((0) * 3 + 2) ? (8 * ((0) * 3 + 0) < 8 * ((0) * 3 + 1) ? 8 * ((0) * 3 + 0) : 8 * ((0) * 3 + 1)) : 8 * ((0) * 3 + 2)))){{$}}
   // CHECK: collapse   : no, the inner loop steps several counters{{$}}
-  // CHECK: profitability : CPU_PARALLEL if (nBoxes >= {{[0-9]+}}){{$}}
+  // CHECK: profitability : CPU_PARALLEL if ((double)(nBoxes) * ((1 + 8 * (((__INTPTR_TYPE__)nBoxes - {{[0-9]+}}) >= 0 ? p05_trips_int(s->boxes->nAtoms, 0, ((__INTPTR_TYPE__)nBoxes - 1), 0) / (double)(((__INTPTR_TYPE__)nBoxes - 1) - 0 + 1) : 0.0)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+  // CHECK: - GPU offload declined: pointer disjointness is only checked at run time -> CPU_PARALLEL, guarded by the check{{$}}
   for (int iBox = 0; iBox < nBoxes; iBox++) {
     // CHECK: boxes.c:[[#LOOP1:@LINE+33]]:5{{$}}
     // CHECK: kind       : VARIABLE_BOUND{{$}}
@@ -115,7 +116,7 @@ void b_velocity(struct sim *s, int nBoxes, double dt) {
 
 // setTemperature's rescale: bounded by a field the loop can't change.
 void b_scale(struct sim *s, double factor) {
-  // CHECK: boxes.c:[[#LOOP2:@LINE+27]]:3{{$}}
+  // CHECK: boxes.c:[[#LOOP2:@LINE+28]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 1 child loop(s), perfect nest{{$}}
@@ -141,7 +142,8 @@ void b_scale(struct sim *s, double factor) {
   // CHECK: alias      : 'ii' stays below 64: its loop's bound checked at run time{{$}}
   // CHECK: alias guard: (((__INTPTR_TYPE__)s->boxes->nLocal - 1) >= 0 && p05_all_le_int(s->boxes->nAtoms, 0, ((__INTPTR_TYPE__)s->boxes->nLocal - 1), 64)){{$}}
   // CHECK: collapse   : no, the inner loop steps several counters{{$}}
-  // CHECK: profitability : CPU_PARALLEL if (s->boxes->nLocal >= {{[0-9]+}}){{$}}
+  // CHECK: profitability : CPU_PARALLEL if ((double)(s->boxes->nLocal) * ((1 + 5 * (((__INTPTR_TYPE__)s->boxes->nLocal - {{[0-9]+}}) >= 0 ? p05_trips_int(s->boxes->nAtoms, 0, ((__INTPTR_TYPE__)s->boxes->nLocal - 1), 0) / (double)(((__INTPTR_TYPE__)s->boxes->nLocal - 1) - 0 + 1) : 0.0)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+  // CHECK: - GPU offload declined: pointer disjointness is only checked at run time -> CPU_PARALLEL, guarded by the check{{$}}
   for (int iBox = 0; iBox < s->boxes->nLocal; ++iBox) {
     // CHECK: boxes.c:[[#LOOP3:@LINE+22]]:5{{$}}
     // CHECK: kind       : VARIABLE_BOUND{{$}}
@@ -193,7 +195,7 @@ void b_params(real3 *p, const real3 *f, const int *n, int nb, double dt) {
   // CHECK: alias      : 'i' stays below 64: its loop's bound checked at run time{{$}}
   // CHECK: alias guard: (((__INTPTR_TYPE__)nb - 1) >= 0 && p05_all_le_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 64)) && ((__INTPTR_TYPE__)p + 8 * (((64 * (__INTPTR_TYPE__)nb - 1)) * 3 + 0 + 1) <= (__INTPTR_TYPE__)f + 8 * ((0) * 3 + 0) || (__INTPTR_TYPE__)f + 8 * (((64 * (__INTPTR_TYPE__)nb - 1)) * 3 + 0 + 1) <= (__INTPTR_TYPE__)p + 8 * ((0) * 3 + 0)){{$}}
   // CHECK: collapse   : no, the inner loop steps several counters{{$}}
-  // CHECK: profitability : CPU_PARALLEL if (nb >= {{[0-9]+}}){{$}}
+  // CHECK: profitability : CPU_PARALLEL if ((double)(nb) * ((1 + 4 * (((__INTPTR_TYPE__)nb - {{[0-9]+}}) >= 0 ? p05_trips_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 0) / (double)(((__INTPTR_TYPE__)nb - 1) - 0 + 1) : 0.0)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
   // CHECK: - GPU offload declined: pointer disjointness is only checked at run time -> CPU_PARALLEL, guarded by the check{{$}}
   for (int b = 0; b < nb; b++)
     // CHECK: boxes.c:[[#LOOP5:@LINE+17]]:5{{$}}
@@ -235,8 +237,8 @@ void b_label(real3 *p, const int *n, int nb) {
   // CHECK: alias      : 'i' stays below 64: its loop's bound checked at run time{{$}}
   // CHECK: alias guard: (((__INTPTR_TYPE__)nb - 1) >= 0 && p05_all_le_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 64)){{$}}
   // CHECK: collapse   : no, the inner loop steps several counters{{$}}
-  // CHECK: profitability : SEQUENTIAL{{$}}
-  // CHECK: - GPU offload declined: pointer disjointness is only checked at run time, and threading does not beat sequential -> SEQUENTIAL{{$}}
+  // CHECK: profitability : CPU_PARALLEL if ((double)(nb) * ((1 + 2 * (((__INTPTR_TYPE__)nb - {{[0-9]+}}) >= 0 ? p05_trips_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 0) / (double)(((__INTPTR_TYPE__)nb - 1) - 0 + 1) : 0.0)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+  // CHECK: - GPU offload declined: pointer disjointness is only checked at run time -> CPU_PARALLEL, guarded by the check{{$}}
   for (int b = 0; b < nb; b++)
     // CHECK: boxes.c:[[#LOOP7:@LINE+12]]:5{{$}}
     // CHECK: kind       : VARIABLE_BOUND{{$}}

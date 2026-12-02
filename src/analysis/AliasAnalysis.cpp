@@ -1,5 +1,6 @@
 #include "analysis/AliasAnalysis.h"
 #include "analysis/CrossTU.h"
+#include "analysis/FieldAllocs.h"
 #include "analysis/SourceText.h"
 
 #include "analysis/Profitability.h" // optionCategory()
@@ -34,6 +35,15 @@ static llvm::cl::opt<bool> FlagWholeProgram(
 
 AliasMode aliasModeFromFlags() { return FlagAlias; }
 bool wholeProgramFromFlags() { return FlagWholeProgram; }
+
+static llvm::cl::opt<bool> FlagBoxWork(
+    "box-work",
+    llvm::cl::desc("Price an inner loop whose bound a bound inspector "
+                   "checks by its average trip count, summed at run time "
+                   "before the loop (Phase 3.2; default on)"),
+    llvm::cl::init(true), llvm::cl::cat(optionCategory()));
+
+bool boxWorkFromFlags() { return FlagBoxWork; }
 
 namespace {
 
@@ -365,6 +375,37 @@ static bool callersAllHere(const FunctionDecl *Def, bool WholeProgram) {
          (WholeProgram && !referencedInAnotherInput(Def));
 }
 
+AliasAnalyzer::AllocObject AliasAnalyzer::allocObject(const ValueDecl *V,
+                                                      Role R) const {
+  AllocObject O;
+  const VarDecl *VD = canon(V);
+  if (R == Role::Object) {
+    // A named object (an array, a struct), not a pointer variable.
+    O.Named = VD && !VD->getType()->isPointerType();
+    return O;
+  }
+  const FieldPath *P = R == Role::Path ? fieldPath(VD) : nullptr;
+  if (!P || P->Links.empty())
+    return O;
+  // A pointer field at the end: the allocations its values point into.
+  const FieldDecl *Last = P->Links.back().first;
+  if (Last->getType()->isPointerType()) {
+    O.Heap = fieldAllocClass(Last);
+    return O;
+  }
+  // An array member: inside the object the last `->` reaches, or the root
+  // variable itself when there is none.
+  for (size_t K = P->Links.size(); K-- > 0;)
+    if (P->Links[K].second) {
+      if (K > 0)
+        O.Heap = fieldAllocClass(P->Links[K - 1].first);
+      return O;
+    }
+  O.Named = P->Root && !P->Root->getType()->isPointerType() &&
+            !P->Root->getType()->isReferenceType();
+  return O;
+}
+
 AliasProof AliasAnalyzer::proof(const FunctionDecl *F, const ValueDecl *A,
                                 const ValueDecl *B) {
   return proofAt(F, A, B, 0);
@@ -398,8 +439,15 @@ AliasProof AliasAnalyzer::proofAt(const FunctionDecl *F, const ValueDecl *A,
         PA->Links.back().first->getType()->isArrayType() &&
         PB->Links.back().first->getType()->isArrayType())
       return AliasProof::Distinct;
-    return typesMayAlias(Elem(A, RA), Elem(B, RB), Ctx) ? AliasProof::Unproven
-                                                        : AliasProof::Types;
+    if (!typesMayAlias(Elem(A, RA), Elem(B, RB), Ctx))
+      return AliasProof::Types;
+    // Phase 3.2 (-field-allocs): allocations of different classes, or an
+    // allocation and a named object.
+    const AllocObject OA = allocObject(A, RA), OB = allocObject(B, RB);
+    if ((OA.Heap && OB.Heap && *OA.Heap != *OB.Heap) ||
+        (OA.Heap && OB.Named) || (OB.Heap && OA.Named))
+      return AliasProof::Allocation;
+    return AliasProof::Unproven;
   }
   // Two names, one symbol: an asm label or alias attribute can give an
   // object a second name, here or in another file (review of Phase 2.5).
@@ -726,6 +774,30 @@ AliasAnalyzer::boundChecks(const FunctionDecl *F, SourceLocation At,
 }
 
 std::optional<std::string>
+AliasAnalyzer::boundMeanTrips(const FunctionDecl *F, SourceLocation At,
+                              const LoopAccesses &Acc,
+                              const BoundAssumption &BA, std::string &Why) {
+  const NameScope Names(Ctx, F, At);
+  auto Nameable = [&](const ValueDecl *D) {
+    return symbolEvaluable(D, Acc, [&](const ValueDecl *N) {
+      return Names.nameable(N, Why);
+    });
+  };
+  auto Root = Acc.Ranges.find(Acc.RootIV);
+  if (Root == Acc.Ranges.end() || !Root->second.Lo || !Root->second.Hi)
+    return std::nullopt;
+  std::optional<std::string> Sum =
+      inspector(Ctx, "trips", Acc, BA, BA.TripBase, Nameable, Why);
+  if (!Sum)
+    return std::nullopt;
+  // Loaded only when the loop runs, as the inspector's elements are.
+  const std::string Lo = asIntPtr(*Root->second.Lo),
+                    Hi = asIntPtr(*Root->second.Hi);
+  return "(" + Hi + " >= " + Lo + " ? " + *Sum + " / (double)(" + Hi +
+         " - " + Lo + " + 1) : 0.0)";
+}
+
+std::optional<std::string>
 AliasAnalyzer::runtimeCheck(const FunctionDecl *F, SourceLocation At,
                             const ValueDecl *A, const ValueDecl *B,
                             const LoopAccesses &Acc, std::string &Why) {
@@ -932,13 +1004,25 @@ AliasAnalyzer::runtimeCheck(const FunctionDecl *F, SourceLocation At,
       if (!Nameable(N))
         return std::nullopt;
   }
-  // Symbols in the loop variables' ranges, which bounds substitute in.
+  // Symbols in the loop variables' ranges, which bounds substitute in. In
+  // source order: Ranges is keyed by pointer, and the first name that fails
+  // is the one the report cites.
+  std::vector<const VarDecl *> RangeVars;
   for (const auto &[V, R] : Acc.Ranges)
+    if (UsedIVs.count(V))
+      RangeVars.push_back(V);
+  llvm::sort(RangeVars, [&](const VarDecl *X, const VarDecl *Y) {
+    return Ctx.getSourceManager().isBeforeInTranslationUnit(X->getBeginLoc(),
+                                                            Y->getBeginLoc());
+  });
+  for (const VarDecl *V : RangeVars) {
+    const IVRange &R = Acc.Ranges.find(V)->second;
     for (const std::optional<AffineExpr> *E : {&R.Lo, &R.Hi})
-      if (UsedIVs.count(V) && *E)
+      if (*E)
         for (const auto &[S, C] : (*E)->SymTerms)
           if (!Nameable(S))
             return std::nullopt;
+  }
   // Phase 2.5: and every name in the bounds the check is built from, which
   // may come from other loops' ranges (-tri-ranges: `j <= k`, k's bound a
   // field the loop only loads behind a condition) or from sibling loops'

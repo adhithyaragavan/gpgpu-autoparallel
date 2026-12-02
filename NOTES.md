@@ -4480,3 +4480,86 @@ Blockers by loop (from the reports, `results/coverage.txt`):
 - initAtoms.c:195: calls (`mkSeed`/`lcg61`) disable the bound inspector; initAtoms.c:124: the
   local array `vShift` vs a field path.
 - timestep.c:153 calls `qsort` (out of scope).
+
+### 2026-12-02 — Phase 3.2 CoMD rules: box work, box offsets, field allocations, typed reads
+
+User's choice after the baseline: the "core three" (run-time box work, field allocation classes,
+the force loops' offset form); a fourth small rule (typed reads) came with the force loop. All
+four default on; all off = byte-identical to 2eeb59a on every fixture, PolyBench and XSBench
+under 11 flag sets (CoMD differs only by the fix below).
+
+- `-box-work`: an inspected inner loop (`ii < nAtoms[b]`, or the offset form) is priced by the
+  run-time mean of max(B[b] - base, 0): `p05_trips_<T>(B, lo, hi, base)` (emitted helper) summed
+  in the guard, behind `hi >= lo`. Before, such loops were priced as one inner iteration (the
+  2.1 rule), which kept timestep/initAtoms guards at nLocalBoxes >= 524288. A loop whose guard
+  sums a table is never hoisted into a `target data` region (the region condition is
+  re-evaluated while the region holds the table; review bug 7).
+- `-box-offsets`: `for (v = S; v < S + X; v++)` (or `<=`), S affine with coefficient M > 0 of
+  the analyzed variable, X `B[b]` or a local copy `int n = B[b];` (declared in the body, same
+  type, never written again, reached every iteration). The inspector checks X <= M (M - 1 for
+  `<=`); the dependence test then substitutes v = S + t, t in [0, M-1] (`offsetNormalized`,
+  also in value-bound leaves: review bug 1).
+- `-field-allocs` (only with -whole-program; FieldAllocs.{h,cpp}): pointer fields whose every
+  value is a fresh allocation (or a call of a function returning only fresh ones), null or
+  another field's value form classes ("record::field" names, union-find across all inputs);
+  paths whose last fields are in different classes are apart (AliasProof::Allocation), as is a
+  path and a named object. Raw/unseen writes (char stores, library calls through non-const
+  pointers, scanf, unprototyped calls, calls through pointers that may reach an address-taken
+  library function of their type, conversions to pointer-to-pointer types) are traced back
+  through locals, parameters, indirect calls, void/char fields, globals and returns; the
+  records they reach lose their classes, an untraceable one turns the analysis off. Assumed:
+  struct-path TBAA (Clang's and GCC's): an object of one struct type is never accessed through
+  a member of another. CoMD: SimFlatSt::{atoms, species, pot}, AtomsSt::*, LinkCellSt::*,
+  EamPotentialSt::{rhobar, dfEmbed} get classes (its `void *` halo callbacks only cast back to
+  the same struct).
+- `-typed-reads`: with every write listed (the -iter-locals preconditions, root variable's
+  address not taken), a read of unnamed memory is no hazard when no write's accessed type may
+  alias its type (strictlyTyped + scalarTypesMayAlias, the field-pair rule; callee accesses by
+  their own type). CoMD: `nbrBoxes[iBox][jTmp]` (int) in loops writing doubles.
+- Fix (pre-existing, found by the byte-identity check): the overlap check's name test iterated
+  `Acc.Ranges` (pointer-keyed), so which shadowed name a decline cites varied from run to run
+  (HEAD itself printed 'nIBox' or 'jBox' on CoMD's eamForce by ASLR). Now in source order.
+- eval/comd/run.py passes -whole-program; "loops the expert does not parallelize" counts only
+  emitted pragmas (not loops inside a parallelized loop).
+
+Fixtures: `tests/offsets.{c,test}` + `eval/runtime/offsets_main.c`, `tests/allocs.{c,test}` +
+`eval/runtime/allocs_main.c` (P05_FLAGS=-whole-program), both in CI (also OFFLOAD=1, gated).
+CHECK changes on existing fixtures: boxes.c/branch.c guards now carry p05_trips (one boxes.c
+loop SEQUENTIAL -> guarded CPU_PARALLEL: its inner trips were priced as 1), boxes.test line
+numbers; fields.c:341 (UNSAFE) loses one reason (a double write can't alias the `double *`
+field read). Mutation-checked: loosened inspector limit (M+8, and M for `<=`), types apart
+always, the indirect-call link, the assignment value, no cast sink, RecFields overwrite,
+value bounds unsubstituted, the hoisting refusal (Docker, offload): each gives a MISMATCH.
+
+Review (one agent, ~70 attacks): 6 false SAFE classes + 1 wrong offload code, all fixed:
+1. offsetNormalized left `i / 2`-style value-bound leaves in terms of the old variable.
+2. typed reads typed composed accesses by the call's return type.
+3. typed reads used a weaker type rule (may_alias typedefs, vectors, complex).
+4. `t->u = t->v = malloc(..)`: an assignment's value was its RHS (now: the assigned field).
+5. stores into pointer fields without a member expression: `*(double **)t = ..`, a `double **`
+   view, a callee storing through `void *`, memcpy through a function pointer (now sinks).
+6. RecFields overwrote one record's fields by another of the same name (now merged).
+7. -box-work guard in a hoisted region's condition read memory the region writes.
+Not covered: integer stores into pointer fields (excluded by strict aliasing), library code
+that calls back user functions with pointers it was not given.
+
+**CoMD after (results/coverage.txt, results/m4.csv):** expert loops matched 0 -> 4 of 15 by
+default (initAtoms.c:124, 175, timestep.c:72, 86), 2 -> 7 with -fp-reductions (+ initAtoms.c:219,
+timestep.c:108, ljForce.c:173, the LJ force loop). 9 emitted pragmas the expert lacks (EAM file
+readers, parallel.c's reduction helpers), all behind guards no run reaches. Timing (M4, 40^3,
+100 steps, min of 5 interleaved reps; load 3-5 from other apps, not a quiet machine; every
+energy row matches seq):
+
+| config | T | expert | P05 | P05 -fp-reductions | (of expert) |
+|---|---:|---:|---:|---:|---:|
+| LJ | 4 | 2.95x | 1.02x | 2.62x | 0.89 |
+| LJ | 10 | 4.14x | 1.03x | 3.78x | 0.91 |
+| EAM | 4 | 2.84x | 0.99x | 0.99x | 0.35 |
+| EAM | 10 | 4.30x | 0.99x | 0.99x | 0.23 |
+
+- LJ's time is the force loop; it carries `ePot += ...`, so it needs -fp-reductions (the
+  expert's reduction reorders the sum too; energies still agree to 1e-9).
+- EAM's three force loops (eam.c:250, 305, 328) are still missed: `interpolate()` reads its
+  table through a callee-local copy of a field (`tt = table->values`), and 328 also has the
+  halo exchange between. Remaining blockers: zeroReal3 row arguments (ljForce.c:158,
+  eam.c:239), calls under the inspector (initAtoms.c:152, 195), qsort (timestep.c:153).

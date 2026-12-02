@@ -128,6 +128,10 @@ struct RegionPlan {
   /// text uses (a guard built from them must see them unchanged).
   llvm::DenseMap<const clang::ForStmt *, TripFactor> InnerTrips;
   std::vector<const clang::ValueDecl *> WorkNames;
+  /// Phase 3.2 (-box-work): some InnerTrips text sums a table at run time
+  /// (BoundAssumption::MeanTrips): never part of a hoisted region's
+  /// condition, which is re-evaluated while the region holds data.
+  bool InspectedWork = false;
   /// Every base got a section.
   bool Mappable = true;
   /// Why not, one line per base that didn't.

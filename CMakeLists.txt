@@ -30,6 +30,7 @@ add_executable(p05tool
   src/analysis/DataRegions.cpp
   src/analysis/Hoisting.cpp
   src/analysis/Rejection.cpp
+  src/analysis/FieldAllocs.cpp
   src/codegen/OmpRewriter.cpp
 )
 

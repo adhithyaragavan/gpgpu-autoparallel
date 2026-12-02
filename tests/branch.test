@@ -48,7 +48,7 @@ RUN: %p05 %S/branch.c -rewrite -o %t.cpu.c -- %cflags | FileCheck --check-prefix
 CPU-NOT: the CPU loop
 CPU: branch line 183: if ((n >= {{[0-9]+}}) && ({{.*}})) the CPU loop, else the original loop
 CPU-NOT: the CPU loop
-CPU: branch line 226: if ((nb >= {{[0-9]+}}) && ({{.*}}p05_all_le_int(n, 0, {{.*}}, 64))) the CPU loop, else the original loop
+CPU: branch line 226: if (((double)(nb) * ({{.*}}p05_trips_int(n, 0, {{.*}}) >= {{[0-9]+}}) && ({{.*}}p05_all_le_int(n, 0, {{.*}}, 64))) the CPU loop, else the original loop
 CPU-NOT: the CPU loop
 RUN: FileCheck --check-prefix=CPUCODE %s < %t.cpu.c
 # The inspector b_insp's guard calls is defined although no pragma names it.

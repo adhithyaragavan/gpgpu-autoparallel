@@ -336,7 +336,7 @@ void g_root(struct vecs *s, struct vecs *t, int n) {
   // CHECK-NEXT: safety     : UNSAFE{{$}}
   // CHECK: - cannot tell what W s->a[i] writes (base is a pointer loaded from memory ('s->a'), which the loop may change: 's' is modified inside the loop){{$}}
   // CHECK: rejected   : unknown-base, scalar-dependence{{$}}
-  // CHECK: deps       : 0 pair(s), 0 independent{{$}}
+  // CHECK: deps       : 0 pair(s), 0 independent; 1 read(s) of unnamed memory of a type no write in the loop has{{$}}
   // CHECK: profitability : SEQUENTIAL{{$}}
   for (int i = 0; i < n; i++) {
     s->a[i] = 2.0;

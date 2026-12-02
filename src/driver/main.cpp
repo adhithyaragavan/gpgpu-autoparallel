@@ -14,6 +14,7 @@
 #include "analysis/CallResolver.h"
 #include "analysis/CrossTU.h"
 #include "analysis/DataRegions.h"
+#include "analysis/FieldAllocs.h"
 #include "analysis/Hoisting.h"
 #include "analysis/LoopAnalysis.h"
 #include "analysis/Profitability.h"
@@ -94,6 +95,13 @@ public:
         CTU.Dropped[InputFile] = Imports.Conflict;
         return;
       }
+    }
+
+    // Phase 3.2 (-field-allocs): a single input is the whole program.
+    if (!CTU.Index && p05::wholeProgramFromFlags() &&
+        p05::fieldAllocsFromFlags()) {
+      p05::scanFieldAllocs(Context);
+      p05::finishFieldAllocs();
     }
 
     p05::LoopCollector Collector(Context);
@@ -205,15 +213,48 @@ public:
                         .getTypeSizeInChars(
                             With.Assumptions.front().Bound->getType())
                         .getQuantity());
+            // Phase 3.2 (-box-work): the inner loops' average trips, for
+            // the cost model; each sum reads the bound once more.
+            if (p05::boxWorkFromFlags())
+              for (p05::BoundAssumption &BA : With.Assumptions) {
+                std::string MeanWhy;
+                if (std::optional<std::string> Mean = Alias.boundMeanTrips(
+                        Alias.enclosingFunction(LI.Loop),
+                        LI.Loop->getBeginLoc(), With, BA, MeanWhy)) {
+                  BA.MeanTrips = *Mean;
+                  S2.InspectBytesPerIter += static_cast<double>(
+                      Context.getTypeSizeInChars(BA.Bound->getType())
+                          .getQuantity());
+                }
+              }
             for (const p05::BoundAssumption &BA : With.Assumptions)
               S2.AliasNotes.push_back(
                   "'" + BA.IV->getNameAsString() + "' stays below " +
-                  std::to_string(BA.Range.Hi->Const + 1) +
+                  (BA.Range.Lo->isConstant()
+                       ? std::to_string(BA.Range.Hi->Const + 1)
+                       : "its start + " +
+                             std::to_string(BA.Range.Hi->Const -
+                                            BA.Range.Lo->Const + 1)) +
                   ": its loop's bound checked at run time");
             S = std::move(S2);
             Accesses = std::move(With);
           }
       }
+      // Phase 3.2 (-box-work): a loop SAFE without its assumptions still
+      // has its inner loops priced by their trips, when the sum may read
+      // the bounds before the loop (the conditions an inspector needs).
+      if (S.Verdict == p05::SafetyVerdict::Safe && !Accesses.Assumed &&
+          p05::boxWorkFromFlags())
+        for (p05::BoundAssumption &BA : Accesses.Assumptions) {
+          std::string MeanWhy;
+          if (std::optional<std::string> Mean = Alias.boundMeanTrips(
+                  Alias.enclosingFunction(LI.Loop), LI.Loop->getBeginLoc(),
+                  Accesses, BA, MeanWhy)) {
+            BA.MeanTrips = *Mean;
+            S.InspectBytesPerIter += static_cast<double>(
+                Context.getTypeSizeInChars(BA.Bound->getType()).getQuantity());
+          }
+        }
       AllSafety.push_back(std::move(S));
       AllAccesses.push_back(std::move(Accesses));
     }
@@ -412,6 +453,17 @@ int main(int argc, const char **argv) {
       Sources.size() > 1) {
     Index.build(Tool);
     CTU.Index = &Index;
+    // Phase 3.2 (-field-allocs): every input's assignments to pointer
+    // fields, before any loop is analysed.
+    if (p05::wholeProgramFromFlags() && p05::fieldAllocsFromFlags()) {
+      Index.forEachUnit([](clang::ASTContext *Ctx) {
+        if (Ctx)
+          p05::scanFieldAllocs(*Ctx);
+        else
+          p05::markFieldAllocsBroken();
+      });
+      p05::finishFieldAllocs();
+    }
   }
   LoopAnalysisActionFactory Factory(*Machine, p05::policyFromFlags(), CTU);
   int Status = Tool.run(&Factory);

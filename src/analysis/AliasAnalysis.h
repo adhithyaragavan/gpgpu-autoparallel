@@ -66,6 +66,8 @@ namespace p05 {
 enum class AliasMode { Check, Assume };
 AliasMode aliasModeFromFlags();
 bool wholeProgramFromFlags();
+/// -box-work (Phase 3.2; default on): AliasAnalyzer::boundMeanTrips.
+bool boxWorkFromFlags();
 
 class AliasAnalyzer {
 public:
@@ -99,6 +101,18 @@ public:
                                          const LoopAccesses &Acc,
                                          std::string &Why);
 
+  /// Phase 3.2 (-box-work): for a loop whose BoundAssumptions an inspector
+  /// confirms (boundChecks), or that is SAFE without them, BA's inner loop's average trip count over the
+  /// loop's iterations, as C text evaluated before the loop:
+  /// `(hi >= lo ? p05_trips_<type>(B, lo, hi, TripBase) / (double)(hi - lo
+  /// + 1) : 0.0)`; the helper sums max(B[k] - TripBase, 0). Only for the
+  /// cost model. Nullopt (Why) when a name can't be written at At.
+  std::optional<std::string> boundMeanTrips(const clang::FunctionDecl *F,
+                                            clang::SourceLocation At,
+                                            const LoopAccesses &Acc,
+                                            const BoundAssumption &BA,
+                                            std::string &Why);
+
   /// Phase 2.5: fill ArrayAccess::Extents for the accesses of a loop in F:
   /// constant array types, and for a pointer parameter's first dimension the
   /// size of the constant array every call passes (callerExtent).
@@ -121,6 +135,13 @@ private:
   /// Path: a field path (FieldPath): like a pointer parameter no caller
   /// is known for, and it may also point into this call's own objects.
   enum class Role { PtrParam, Object, Path, Other };
+  /// Phase 3.2 (-field-allocs): what a base's accesses touch: allocations of
+  /// one class (FieldAllocs.h), or a named object.
+  struct AllocObject {
+    std::optional<unsigned> Heap;
+    bool Named = false;
+  };
+  AllocObject allocObject(const clang::ValueDecl *V, Role R) const;
   Role role(const clang::FunctionDecl *F, const clang::ValueDecl *V);
   AliasProof proofAt(const clang::FunctionDecl *F, const clang::ValueDecl *A,
                      const clang::ValueDecl *B, unsigned Depth);

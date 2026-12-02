@@ -221,7 +221,7 @@ void b_insp(double (*restrict p)[3], const int *restrict n, int nb, int steps) {
     // CHECK: alias      : 'i' stays below 64: its loop's bound checked at run time{{$}}
     // CHECK: alias guard: (((__INTPTR_TYPE__)nb - 1) >= 0 && p05_all_le_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 64)){{$}}
     // CHECK: collapse   : no, the inner loop steps several counters{{$}}
-    // CHECK: profitability : CPU_PARALLEL if (nb >= {{[0-9]+}}){{$}}
+    // CHECK: profitability : CPU_PARALLEL if ((double)(nb) * ((1 + 5 * (((__INTPTR_TYPE__)nb - {{[0-9]+}}) >= 0 ? p05_trips_int(n, 0, ((__INTPTR_TYPE__)nb - 1), 0) / (double)(((__INTPTR_TYPE__)nb - 1) - 0 + 1) : 0.0)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
     // CHECK: - GPU offload declined: pointer disjointness is only checked at run time -> CPU_PARALLEL, guarded by the check{{$}}
     for (int b = 0; b < nb; b++)
       // CHECK: branch.c:[[#LOOP11:@LINE+14]]:7{{$}}

@@ -91,6 +91,12 @@ public:
   ImportResult importInto(clang::ASTContext &Ctx, clang::FileManager &FM,
                           llvm::StringRef MainFile);
 
+  /// Phase 3.2: each parsed input's AST (null for one that didn't parse).
+  template <typename Fn> void forEachUnit(Fn F) const {
+    for (const std::unique_ptr<clang::ASTUnit> &U : ASTs)
+      F(U ? &U->getASTContext() : nullptr);
+  }
+
 private:
   struct Def {
     clang::ASTUnit *Unit = nullptr;
