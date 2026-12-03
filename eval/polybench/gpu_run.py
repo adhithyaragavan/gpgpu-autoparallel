@@ -29,6 +29,10 @@ Per kernel (LARGE_DATASET, -O3):
                compiler floating point apart from a real ordering change
                (ludcmp differs by 2.4e-9 by default and is exact with
                noassoc, NOTES 2026-11-28)
+  p05-<name>   --extra <name>: another rewrite set, src/<name>/<kernel>.c
+               (the ablation notebook's: P05 under one flag changed). Where
+               it is byte-identical to src/gated/, it is not built or run:
+               the row says "same" (the gated p05 row's time stands)
 Host threads: OMP_NUM_THREADS = --threads (Colab: 2 vCPUs).
 
 Correctness: a POLYBENCH_DUMP_ARRAYS build of each variant printing exact
@@ -184,6 +188,8 @@ def main():
     ap.add_argument("--timeout", type=int, default=600, help="seconds per run")
     ap.add_argument("--kernels", nargs="*")
     ap.add_argument("--variants", nargs="*")
+    ap.add_argument("--extra", nargs="*", default=[],
+                    help="more rewrite sets under --src, run as variant p05-<name>")
     ap.add_argument("--ieee-flag",
                     help="strict floating point in host code (default: -Kieee -Mnofma -Mvect=noassoc "
                          "for nvc, else -ffp-contract=off); device code keeps its own, "
@@ -193,6 +199,8 @@ def main():
     if args.ieee_flag is None:
         args.ieee_flag = ("-Kieee -Mnofma -Mvect=noassoc" if os.path.basename(args.cc).startswith("nvc")
                           else "-ffp-contract=off")
+    if set(args.extra) & {"gated", "naive"}:
+        sys.exit("--extra: gated and naive are the built-in sets")
     b = Bench(args)
 
     done, new = set(), True
@@ -207,13 +215,15 @@ def main():
     if new:
         w.writeheader()
 
+    variants = VARIANTS + [("p05-" + e, e, True, False, False) for e in args.extra]
     for kpath in b.kernels():
         k = os.path.splitext(os.path.basename(kpath))[0]
         if args.kernels and k not in args.kernels:
             continue
         ref = {}  # strict build -> seq's dump
-        for name, source, omp, warm, ieee in VARIANTS:
-            if ieee and k not in args.ieee_kernels:
+        for name, source, omp, warm, ieee in variants:
+            if ieee and (k not in args.ieee_kernels or
+                         (args.variants and "p05-ieee" not in args.variants)):
                 continue
             base = "seq-ieee" if ieee else "seq"
             if args.variants and name not in args.variants and name != base:
@@ -225,6 +235,12 @@ def main():
             tp, cp = pragmas(src)
             row = dict(kernel=k, variant=name, threads=args.threads if omp else 1,
                        target_pragmas=tp, cpu_pragmas=cp)
+            if source in args.extra and open(src).read() == open(
+                    os.path.join(args.src, "gated", os.path.basename(kpath))).read():
+                w.writerow(dict(row, status="same"))
+                out.flush()
+                print(f"{k:16} {name:15} same as gated", flush=True)
+                continue
             # Correctness and GPU launches.
             check, err, launches = "", 0.0, ""
             exe, log = b.build(name, kpath, src, omp, warm, exact=True, ieee=ieee)

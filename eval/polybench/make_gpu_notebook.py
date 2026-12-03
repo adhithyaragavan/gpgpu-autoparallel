@@ -8,6 +8,9 @@
                        # rewrites only, into DIR/{gated,naive} (smoke tests)
     python3 eval/polybench/make_gpu_notebook.py --diag
                        # eval/colab/fp_diag.ipynb: fp_diag.py on ludcmp and lu
+    python3 eval/polybench/make_gpu_notebook.py --ablation
+                       # eval/colab/ablation_t4.ipynb: gated P05 against P05
+                       # with one decision flag changed (Phase 3.3), see ABLATIONS
 
 Runs p05tool on every kernel with -machine (default machine/kaggle-t4.json), gated and
 -policy naive, and embeds the rewrites and gpu_run.py in the notebook (the
@@ -35,6 +38,19 @@ TOOL = os.path.join(REPO, "build", "p05tool")
 MACHINE = os.path.join(REPO, "machine", "kaggle-t4.json")
 OUT = os.path.join(REPO, "eval", "colab", "polybench_t4.ipynb")
 DIAG_OUT = os.path.join(REPO, "eval", "colab", "fp_diag.ipynb")
+ABL_OUT = os.path.join(REPO, "eval", "colab", "ablation_t4.ipynb")
+# Phase 3.3: rewrite set -> flags in place of / besides -machine (None: no
+# -machine, the built-in model, GPU included). naive is not here: the sixth
+# T4 run measured it with the same (frozen) model.
+ABLATIONS = {
+    "builtin": None,
+    "symbolic-off": ["-symbolic-trips=off"],
+    "fixed-off": ["-fixed-sections=off"],
+    "strided-off": ["-strided=off"],
+    "maps-bound": ["-maps=bound"],
+    "branches-off": ["-cpu-branches=off"],
+    "checks-off": ["-gpu-alias-checks=off"],
+}
 DIAG_KERNELS = ("ludcmp", "lu")
 FETCH = os.path.join(REPO, "eval", "llm_baseline", "fetch_polybench.sh")
 
@@ -64,19 +80,27 @@ def sdk():
     return ["-isysroot", r.stdout.strip()] if r.returncode == 0 else []
 
 
-def rewrites(dataset, machine):
-    """{"gated/k.c": text, "naive/k.c": text} for every kernel."""
+def rewrites(dataset, machine, sets=None):
+    """{"gated/k.c": text, "naive/k.c": text} for every kernel; with sets
+    (name -> flags, None for no -machine), those sets in place of naive."""
     with open(os.path.join(PB, "utilities", "benchmark_list")) as f:
         kpaths = [l.strip()[2:] for l in f if l.strip()]
     tmp = os.path.join(HERE, "work", "gpu-rewrites")
     shutil.rmtree(tmp, ignore_errors=True)
     files = {}
+    if sets is None:
+        sets = {"gated": ["-machine=" + machine, "-policy", "gated"],
+                "naive": ["-machine=" + machine, "-policy", "naive"]}
+    else:
+        sets = dict({"gated": ["-machine=" + machine]},
+                    **{n: [] if f is None else ["-machine=" + machine] + f
+                       for n, f in sets.items()})
     for kpath in kpaths:
-        for policy in ("gated", "naive"):
+        for policy, flags in sets.items():
             out = os.path.join(tmp, policy, os.path.basename(kpath))
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            r = subprocess.run([TOOL, "-rewrite", "-o", out, "-machine=" + machine,
-                                "-policy", policy, os.path.join(PB, kpath), "--",
+            r = subprocess.run([TOOL, "-rewrite", "-o", out] + flags +
+                               [os.path.join(PB, kpath), "--",
                                 "-D" + dataset, "-I", os.path.join(PB, os.path.dirname(kpath)),
                                 "-I", os.path.join(PB, "utilities")] + sdk(),
                                capture_output=True, text=True)
@@ -93,6 +117,8 @@ def main():
     ap.add_argument("--dump-to", help="write the rewrites here instead of a notebook")
     ap.add_argument("--diag", action="store_true",
                     help="write fp_diag.ipynb (ludcmp/lu floating-point diagnosis) instead")
+    ap.add_argument("--ablation", action="store_true",
+                    help="write ablation_t4.ipynb (gated against one flag changed) instead")
     ap.add_argument("--machine", default=MACHINE,
                     help="the -machine file: the host the notebook will run on")
     args = ap.parse_args()
@@ -103,7 +129,7 @@ def main():
     commit = re.search(r"^COMMIT=(\S+)", fetch, re.M).group(1)
     tool_rev = subprocess.run(["git", "-C", REPO, "rev-parse", "--short", "HEAD"],
                               capture_output=True, text=True).stdout.strip()
-    files = rewrites(args.dataset, args.machine)
+    files = rewrites(args.dataset, args.machine, ABLATIONS if args.ablation else None)
     model = json.load(open(args.machine))
     mname, mthreads = model.get("name", "?"), int(model.get("raw", {}).get("threads", 0))
     if args.dump_to:
@@ -269,6 +295,72 @@ done
 print('===== copy everything below this line back to Claude =====')
 print(open(os.path.join(os.environ['P05_ROOT'], 'diag.txt')).read())
 """)
+    if args.ablation:
+        # Same setup cells; gated P05 against each ablation set, only where
+        # the rewrite differs (gpu_run.py --extra marks the rest "same").
+        out = ABL_OUT
+        names = list(ABLATIONS)
+        changed = {n: sum(1 for p, t in files.items() if p.startswith(n + "/")
+                          and t != files["gated/" + p.split("/", 1)[1]]) for n in names}
+        listing = "\n".join(
+            f"- `p05-{n}`: " + ("no `-machine` (P05's built-in model, GPU included)" if f is None
+                                else "`" + " ".join(f) + "`") + f" (rewrite differs on {changed[n]} kernels)"
+            for n, f in ABLATIONS.items())
+        cells[0] = cell("markdown", f"""# P05 ablations on PolyBench with a T4 GPU (Phase 3.3)
+
+Same setup as `polybench_t4.ipynb` (Kaggle **GPU T4 x2** + **Internet on**, then **Save Version →
+Save & Run All (Commit)**; or Colab **T4 GPU**, Run all). P05's choices were made for
+`machine/{mname}.json` ({mthreads} threads).
+
+Variants: `seq`, `p05` (gated, `{mname}`), and P05 with one decision flag changed:
+
+{listing}
+
+A variant runs only on kernels whose rewrite differs from gated `p05` (the others are rows
+with status `same`). Correctness: exact hex dumps against `seq`. 3 runs each, LARGE size.
+
+**When it finishes, download `ablation-t4.csv` and give it to Claude**; it goes to
+`eval/ablation/results/`.
+
+Generated by `eval/polybench/make_gpu_notebook.py --ablation` at P05 {tool_rev}: edit that and
+`gpu_run.py`, not this notebook.
+""")
+        cells[-2] = cell("code", """%%bash
+cd "$P05_ROOT"
+NVC=$(ls -d /opt/nvidia/hpc_sdk/Linux_x86_64/*/compilers/bin/nvc | sort -V | tail -1)
+CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
+$NVC --version | grep -v '^$' | head -1
+python3 gpu_run.py --pb polybench --src rewrites --cc $NVC --omp-flags "-mp=gpu -gpu=cc$CC" \\
+  --threads $(nproc) --runs 3 --dataset DATASET --csv ablation-t4.csv \\
+  --variants seq p05 VARIANTS --extra NAMES
+""".replace("DATASET", args.dataset).replace("VARIANTS", " ".join("p05-" + n for n in names))
+                         .replace("NAMES", " ".join(names)))
+        cells[-1] = cell("code", """import csv, math, os
+CSV = os.path.join(os.environ['P05_ROOT'], 'ablation-t4.csv')
+rows = list(csv.DictReader(open(CSV)))
+st = {(r['kernel'], r['variant']): r['status'] for r in rows}
+t = {(r['kernel'], r['variant']): float(r['time_s']) for r in rows if r['status'] == 'ok' and r['time_s']}
+bad = [(r['kernel'], r['variant'], r['status'], r['correct']) for r in rows
+       if r['status'] not in ('ok', 'same') or r['correct'] not in ('', 'exact', 'tolerance')]
+print('not ok / not correct:', bad or 'none')
+def tm(k, v):
+    return t.get((k, 'p05')) if st.get((k, v)) == 'same' else t.get((k, v))
+ks = sorted({k for k, _ in st})
+# One kernel set for every geomean: a timeout or failure drops the kernel for all.
+common = [k for k in ks if (k, 'seq') in t and all(tm(k, v) for v in ['p05'] + VARIANTS)]
+print('geomeans over', len(common), 'kernels; dropped:', [k for k in ks if k not in common] or 'none')
+for v in ['p05'] + VARIANTS:
+    xs = [t[(k, 'seq')] / tm(k, v) for k in common]
+    if xs:
+        print(f"{v:18} geomean speedup over seq {math.exp(sum(map(math.log, xs)) / len(xs)):.2f}")
+try:
+    from google.colab import files
+    files.download(CSV)
+except ImportError:  # Kaggle: files in /kaggle/working are the version's Output
+    from IPython.display import FileLink, display
+    print('CSV at', CSV)
+    display(FileLink(os.path.relpath(CSV)))
+""".replace("VARIANTS", repr(["p05-" + n for n in names])))
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4"},
           "kernelspec": {"display_name": "Python 3", "name": "python3"}},
           "nbformat": 4, "nbformat_minor": 0}

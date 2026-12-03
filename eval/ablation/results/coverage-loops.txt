@@ -1,0 +1,318 @@
+[polybench] tri-ranges=off: SAFE 79 -> 77
+  lost   syr2k.c:88 (syr2k) (outer)
+  lost   syrk.c:83 (syrk) (outer)
+[polybench] sibling-ranges=off: SAFE 79 -> 75
+  lost   adi.c:98 (adi) (outer)
+  lost   gramschmidt.c:97 (gramschmidt) (outer)
+  lost   syr2k.c:88 (syr2k) (outer)
+  lost   syrk.c:83 (syrk) (outer)
+[polybench] reuse-counters=off: SAFE 79 -> 73
+  lost   adi.c:98 (adi) (outer)
+  lost   adi.c:113 (adi) (outer)
+  lost   gemm.c:89 (gemm) (outer)
+  lost   gramschmidt.c:97 (gramschmidt) (outer)
+  lost   syr2k.c:88 (syr2k) (outer)
+  lost   syrk.c:83 (syrk) (outer)
+[polybench] known-functions=off: SAFE 79 -> 76
+  lost   correlation.c:88 (correlation) (outer)
+  lost   correlation.c:102 (correlation) (outer)
+  lost   correlation.c:103 (correlation)
+[polybench] all rules off: SAFE 79 -> 70
+  lost   adi.c:98 (adi) (outer)
+  lost   adi.c:113 (adi) (outer)
+  lost   correlation.c:88 (correlation) (outer)
+  lost   correlation.c:102 (correlation) (outer)
+  lost   correlation.c:103 (correlation)
+  lost   gemm.c:89 (gemm) (outer)
+  lost   gramschmidt.c:97 (gramschmidt) (outer)
+  lost   syr2k.c:88 (syr2k) (outer)
+  lost   syrk.c:83 (syrk) (outer)
+[polybench] +fp-reductions: SAFE 79 -> 86
+  gained durbin.c:80 (durbin)
+  gained gramschmidt.c:92 (gramschmidt)
+  gained ludcmp.c:108 (ludcmp)
+  gained ludcmp.c:115 (ludcmp)
+  gained ludcmp.c:124 (ludcmp)
+  gained ludcmp.c:131 (ludcmp)
+  gained symm.c:97 (symm)
+[xsbench] ipa=coarse: SAFE 8 -> 4
+  lost   Simulation.c:46 (outer)
+  lost   Simulation.c:146 (outer)
+  lost   Simulation.c:736 (outer)
+  lost   Simulation.c:805 (outer)
+[xsbench] field-bases=off: SAFE 8 -> 6
+  lost   GridInit.c:85 (outer)
+  lost   Simulation.c:736 (outer)
+[xsbench] field-scalars=off: SAFE 8 -> 7
+  lost   GridInit.c:85 (outer)
+[xsbench] iter-locals=off: SAFE 8 -> 5
+  lost   Simulation.c:46 (outer)
+  lost   Simulation.c:146 (outer)
+  lost   Simulation.c:805 (outer)
+[xsbench] all rules off: SAFE 8 -> 3
+  lost   GridInit.c:85 (outer)
+  lost   Simulation.c:46 (outer)
+  lost   Simulation.c:146 (outer)
+  lost   Simulation.c:736 (outer)
+  lost   Simulation.c:805 (outer)
+[xsbench] +fp-reductions: SAFE 8 -> 9
+  gained Simulation.c:453
+[xsbench] alias=assume (unsound): SAFE 8 -> 5
+  lost   Simulation.c:46 (outer)
+  lost   Simulation.c:146 (outer)
+  lost   Simulation.c:805 (outer)
+[comd] ipa=coarse: SAFE 34 -> 32
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:197 (outer)
+[comd] field-bases=off: SAFE 34 -> 15
+  lost   decomposition.c:34 (outer)
+  lost   decomposition.c:42 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:361 (outer)
+  lost   eam.c:467 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   linkCells.c:88 (outer)
+  lost   ljForce.c:214 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd] field-scalars=off: SAFE 34 -> 32
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+[comd] known-functions=off: SAFE 34 -> 32
+  lost   initAtoms.c:154 (outer)
+  lost   performanceTimers.c:304 (outer)
+[comd] cross-tu=off: SAFE 34 -> 29
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:197 (outer)
+  lost   performanceTimers.c:273 (outer)
+  lost   performanceTimers.c:279 (outer)
+  lost   performanceTimers.c:304 (outer)
+[comd] linked-counters=off: SAFE 34 -> 22
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd] bound-checks=off: SAFE 34 -> 30
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:86 (outer)
+[comd] field-allocs=off: SAFE 34 -> 23
+  lost   eam.c:284 (outer)
+  lost   eam.c:361 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   ljForce.c:214 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd] whole-program=off: SAFE 34 -> 23
+  lost   eam.c:284 (outer)
+  lost   eam.c:361 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   ljForce.c:214 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd] all rules off: SAFE 34 -> 12
+  lost   decomposition.c:34 (outer)
+  lost   decomposition.c:42 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:361 (outer)
+  lost   eam.c:467 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   linkCells.c:88 (outer)
+  lost   ljForce.c:214 (outer)
+  lost   performanceTimers.c:273 (outer)
+  lost   performanceTimers.c:279 (outer)
+  lost   performanceTimers.c:304 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd] +fp-reductions: SAFE 34 -> 43
+  gained eam.c:269
+  gained eam.c:347
+  gained initAtoms.c:219
+  gained initAtoms.c:221
+  gained ljForce.c:173
+  gained ljForce.c:187
+  gained ljForce.c:195
+  gained timestep.c:108
+  gained timestep.c:110
+[comd] alias=assume (unsound): SAFE 34 -> 31
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:86 (outer)
+  gained linkCells.c:384
+[comd+fp] ipa=coarse: SAFE 43 -> 40
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:197 (outer)
+  lost   ljForce.c:173 (outer)
+[comd+fp] field-bases=off: SAFE 43 -> 19
+  lost   decomposition.c:34 (outer)
+  lost   decomposition.c:42 (outer)
+  lost   eam.c:269 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:347 (outer)
+  lost   eam.c:361 (outer)
+  lost   eam.c:467 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   linkCells.c:88 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   ljForce.c:187
+  lost   ljForce.c:195
+  lost   ljForce.c:214
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd+fp] field-scalars=off: SAFE 43 -> 40
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   ljForce.c:173 (outer)
+[comd+fp] known-functions=off: SAFE 43 -> 40
+  lost   initAtoms.c:154 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   performanceTimers.c:304 (outer)
+[comd+fp] cross-tu=off: SAFE 43 -> 38
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:197 (outer)
+  lost   performanceTimers.c:273 (outer)
+  lost   performanceTimers.c:279 (outer)
+  lost   performanceTimers.c:304 (outer)
+[comd+fp] linked-counters=off: SAFE 43 -> 29
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   initAtoms.c:221
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+  lost   timestep.c:110
+[comd+fp] bound-checks=off: SAFE 43 -> 38
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:86 (outer)
+[comd+fp] box-offsets=off: SAFE 43 -> 42
+  lost   ljForce.c:173 (outer)
+[comd+fp] typed-reads=off: SAFE 43 -> 42
+  lost   ljForce.c:173 (outer)
+[comd+fp] field-allocs=off: SAFE 43 -> 27
+  lost   eam.c:269 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:347 (outer)
+  lost   eam.c:361 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   ljForce.c:187
+  lost   ljForce.c:195
+  lost   ljForce.c:214
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd+fp] whole-program=off: SAFE 43 -> 27
+  lost   eam.c:269 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:347 (outer)
+  lost   eam.c:361 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   ljForce.c:187
+  lost   ljForce.c:195
+  lost   ljForce.c:214
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+[comd+fp] all rules off: SAFE 43 -> 14
+  lost   decomposition.c:34 (outer)
+  lost   decomposition.c:42 (outer)
+  lost   eam.c:269 (outer)
+  lost   eam.c:284 (outer)
+  lost   eam.c:347 (outer)
+  lost   eam.c:361 (outer)
+  lost   eam.c:467 (outer)
+  lost   haloExchange.c:621 (outer)
+  lost   haloExchange.c:633 (outer)
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:126
+  lost   initAtoms.c:154 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   initAtoms.c:177
+  lost   initAtoms.c:197 (outer)
+  lost   initAtoms.c:221
+  lost   linkCells.c:88 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   ljForce.c:187
+  lost   ljForce.c:195
+  lost   ljForce.c:214
+  lost   performanceTimers.c:273 (outer)
+  lost   performanceTimers.c:279 (outer)
+  lost   performanceTimers.c:304 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:74
+  lost   timestep.c:86 (outer)
+  lost   timestep.c:88
+  lost   timestep.c:110
+[comd+fp] alias=assume (unsound): SAFE 43 -> 39
+  lost   initAtoms.c:124 (outer)
+  lost   initAtoms.c:175 (outer)
+  lost   ljForce.c:173 (outer)
+  lost   timestep.c:72 (outer)
+  lost   timestep.c:86 (outer)
+  gained linkCells.c:384

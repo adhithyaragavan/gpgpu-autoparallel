@@ -1,0 +1,173 @@
+table,suite,config,phase,what,analyzed,safe,outer,par,expert_safe,expert_par,lost,lost_outer,gained,gpu,changed,rewrite_lines
+rule,polybench,default,,all rules on,155,79,53,53,,,0,0,0,,,
+rule,polybench,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,155,79,53,53,,,0,0,0,,,
+rule,polybench,value-bounds=off,2.5,"bounds of i%3, x&7, i/2, j*j",155,79,53,53,,,0,0,0,,,
+rule,polybench,size-bounds=off,2.5,access range from the array's size,155,79,53,53,,,0,0,0,,,
+rule,polybench,tri-ranges=off,2.5,triangular range ends bounded,155,77,55,55,,,2,2,0,,,
+rule,polybench,sibling-ranges=off,2.5,span of sibling loops' ranges,155,75,54,54,,,4,4,0,,,
+rule,polybench,reuse-counters=off,2.5,counter reused by sibling loops,155,73,54,54,,,6,6,0,,,
+rule,polybench,field-bases=off,2.5,s->a[i] as a base,155,79,53,53,,,0,0,0,,,
+rule,polybench,field-scalars=off,2.5,integer fields as symbols,155,79,53,53,,,0,0,0,,,
+rule,polybench,known-functions=off,2.5,"builtin const functions (sqrt, ...)",155,76,51,51,,,3,2,0,,,
+rule,polybench,cross-tu=off,2.5,callees from other files,155,79,53,53,,,0,0,0,,,
+rule,polybench,linked-counters=off,2.5,"for (a = .., b = ..; ..; a++, b++)",155,79,53,53,,,0,0,0,,,
+rule,polybench,bound-checks=off,2.5,inspector for inner bound B[iv],155,79,53,53,,,0,0,0,,,
+rule,polybench,box-offsets=off,3.2,v = S; v < S + X boxes,155,79,53,53,,,0,0,0,,,
+rule,polybench,iter-locals=off,3.2,objects declared in the body,155,79,53,53,,,0,0,0,,,
+rule,polybench,typed-reads=off,3.2,unnamed reads no write may alias by type,155,79,53,53,,,0,0,0,,,
+rule,polybench,field-allocs=off,3.2,fields holding own allocations (whole-program),155,79,53,53,,,0,0,0,,,
+rule,polybench,whole-program=off,1.6,no closed-world proofs (CoMD only),155,79,53,53,,,0,0,0,,,
+rule,polybench,all rules off,,"Phase 1.6 core: affine tests, alias proofs",155,70,52,52,,,9,8,0,,,
+rule,polybench,+fp-reductions,1.4,floating-point reductions allowed (opt-in),155,86,58,58,,,0,0,7,,,
+rule,polybench,alias=assume (unsound),1.6,Phase 1.6 baseline: named pointers assumed apart; rules on the alias analysis off too,155,79,53,53,,,0,0,0,,,
+decision-m4,polybench,default,,,155,79,53,53,,,,,,0,0,0
+decision-t4,polybench,default,,,155,79,53,54,,,,,,39,0,0
+decision-t4,polybench,policy=naive,,,155,79,53,53,,,,,,47,58,261
+decision-m4,polybench,policy=all-cpu,,,155,79,53,53,,,,,,0,53,128
+decision-t4,polybench,policy=all-cpu,,,155,79,53,53,,,,,,0,58,469
+decision-m4,polybench,machine=built-in,,,155,79,53,53,,,,,,39,53,469
+decision-t4,polybench,machine=built-in,,,155,79,53,53,,,,,,39,58,230
+decision-m4,polybench,machine=builtin-cpu,,,155,79,53,53,,,,,,0,53,106
+decision-m4,polybench,symbolic-trips=off,,,155,79,53,53,,,,,,0,42,84
+decision-t4,polybench,symbolic-trips=off,,,155,79,53,55,,,,,,3,50,449
+decision-m4,polybench,fixed-sections=off,,,155,79,53,53,,,,,,0,3,6
+decision-t4,polybench,fixed-sections=off,,,155,79,53,54,,,,,,36,10,40
+decision-t4,polybench,strided=off,,,155,79,53,53,,,,,,37,26,124
+decision-m4,polybench,box-work=off,,,155,79,53,53,,,,,,0,0,0
+decision-t4,polybench,box-work=off,,,155,79,53,54,,,,,,39,0,0
+decision-m4,polybench,cpu-branches=off,,,155,79,53,53,,,,,,0,0,259
+decision-t4,polybench,cpu-branches=off,,,155,79,53,54,,,,,,39,0,183
+decision-m4,polybench,maps=bound,,,155,79,53,53,,,,,,0,45,90
+decision-t4,polybench,maps=bound,,,155,79,53,53,,,,,,0,53,469
+decision-t4,polybench,hoist=off,,,155,79,53,54,,,,,,39,0,0
+decision-t4,polybench,gpu-alias-checks=off,,,155,79,53,47,,,,,,4,39,405
+decision-t4,polybench,"policy=naive,hoist=off",,,155,79,53,53,,,,,,47,0,3
+rule,xsbench,default,,all rules on,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,32,4,4,1,0,0,4,4,0,,,
+rule,xsbench,value-bounds=off,2.5,"bounds of i%3, x&7, i/2, j*j",32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,size-bounds=off,2.5,access range from the array's size,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,tri-ranges=off,2.5,triangular range ends bounded,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,sibling-ranges=off,2.5,span of sibling loops' ranges,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,reuse-counters=off,2.5,counter reused by sibling loops,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,field-bases=off,2.5,s->a[i] as a base,32,6,6,3,3,3,2,2,0,,,
+rule,xsbench,field-scalars=off,2.5,integer fields as symbols,32,7,7,4,4,4,1,1,0,,,
+rule,xsbench,known-functions=off,2.5,"builtin const functions (sqrt, ...)",32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,cross-tu=off,2.5,callees from other files,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,linked-counters=off,2.5,"for (a = .., b = ..; ..; a++, b++)",32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,bound-checks=off,2.5,inspector for inner bound B[iv],32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,box-offsets=off,3.2,v = S; v < S + X boxes,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,iter-locals=off,3.2,objects declared in the body,32,5,5,2,1,1,3,3,0,,,
+rule,xsbench,typed-reads=off,3.2,unnamed reads no write may alias by type,32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,field-allocs=off,3.2,fields holding own allocations (whole-program),32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,whole-program=off,1.6,no closed-world proofs (CoMD only),32,8,8,5,4,4,0,0,0,,,
+rule,xsbench,all rules off,,"Phase 1.6 core: affine tests, alias proofs",32,3,3,0,0,0,5,5,0,,,
+rule,xsbench,+fp-reductions,1.4,floating-point reductions allowed (opt-in),32,9,9,5,4,4,0,0,1,,,
+rule,xsbench,alias=assume (unsound),1.6,Phase 1.6 baseline: named pointers assumed apart; rules on the alias analysis off too,32,5,5,2,1,1,3,3,0,,,
+decision-m4,xsbench,default,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,default,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,policy=naive,,,32,8,8,5,4,1,,,,3,8,10
+decision-m4,xsbench,policy=all-cpu,,,32,8,8,8,4,4,,,,0,8,13
+decision-t4,xsbench,policy=all-cpu,,,32,8,8,8,4,4,,,,0,8,13
+decision-m4,xsbench,machine=built-in,,,32,8,8,5,4,4,,,,0,5,10
+decision-t4,xsbench,machine=built-in,,,32,8,8,5,4,4,,,,0,3,6
+decision-m4,xsbench,machine=builtin-cpu,,,32,8,8,5,4,4,,,,0,5,10
+decision-m4,xsbench,symbolic-trips=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,symbolic-trips=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-m4,xsbench,fixed-sections=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,fixed-sections=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,strided=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-m4,xsbench,box-work=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,box-work=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-m4,xsbench,cpu-branches=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,cpu-branches=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-m4,xsbench,maps=bound,,,32,8,8,5,4,4,,,,0,3,6
+decision-t4,xsbench,maps=bound,,,32,8,8,5,4,4,,,,0,3,6
+decision-t4,xsbench,hoist=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,gpu-alias-checks=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,"policy=naive,hoist=off",,,32,8,8,5,4,1,,,,3,0,0
+rule,comd,default,,all rules on,114,34,30,13,4,4,0,0,0,,,
+rule,comd,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,114,32,28,13,4,4,2,2,0,,,
+rule,comd,value-bounds=off,2.5,"bounds of i%3, x&7, i/2, j*j",114,34,30,13,4,4,0,0,0,,,
+rule,comd,size-bounds=off,2.5,access range from the array's size,114,34,30,13,4,4,0,0,0,,,
+rule,comd,tri-ranges=off,2.5,triangular range ends bounded,114,34,30,13,4,4,0,0,0,,,
+rule,comd,sibling-ranges=off,2.5,span of sibling loops' ranges,114,34,30,13,4,4,0,0,0,,,
+rule,comd,reuse-counters=off,2.5,counter reused by sibling loops,114,34,30,13,4,4,0,0,0,,,
+rule,comd,field-bases=off,2.5,s->a[i] as a base,114,15,15,8,0,0,19,15,0,,,
+rule,comd,field-scalars=off,2.5,integer fields as symbols,114,32,30,11,2,2,2,2,0,,,
+rule,comd,known-functions=off,2.5,"builtin const functions (sqrt, ...)",114,32,28,13,4,4,2,2,0,,,
+rule,comd,cross-tu=off,2.5,callees from other files,114,29,25,13,4,4,5,5,0,,,
+rule,comd,linked-counters=off,2.5,"for (a = .., b = ..; ..; a++, b++)",114,22,22,9,0,0,12,8,0,,,
+rule,comd,bound-checks=off,2.5,inspector for inner bound B[iv],114,30,30,9,0,0,4,4,0,,,
+rule,comd,box-offsets=off,3.2,v = S; v < S + X boxes,114,34,30,13,4,4,0,0,0,,,
+rule,comd,iter-locals=off,3.2,objects declared in the body,114,34,30,13,4,4,0,0,0,,,
+rule,comd,typed-reads=off,3.2,unnamed reads no write may alias by type,114,34,30,13,4,4,0,0,0,,,
+rule,comd,field-allocs=off,3.2,fields holding own allocations (whole-program),114,23,22,11,2,2,11,8,0,,,
+rule,comd,whole-program=off,1.6,no closed-world proofs (CoMD only),114,23,22,11,2,2,11,8,0,,,
+rule,comd,all rules off,,"Phase 1.6 core: affine tests, alias proofs",114,12,12,8,0,0,22,18,0,,,
+rule,comd,+fp-reductions,1.4,floating-point reductions allowed (opt-in),114,43,34,16,7,7,0,0,9,,,
+rule,comd,alias=assume (unsound),1.6,Phase 1.6 baseline: named pointers assumed apart; rules on the alias analysis off too,114,31,31,10,0,0,4,4,1,,,
+decision-m4,comd,default,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,default,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,policy=naive,,,114,34,30,26,4,4,,,,10,26,83
+decision-m4,comd,policy=all-cpu,,,114,34,30,26,4,4,,,,0,26,41
+decision-t4,comd,policy=all-cpu,,,114,34,30,26,4,4,,,,0,26,41
+decision-m4,comd,machine=built-in,,,114,34,30,13,4,4,,,,0,13,26
+decision-t4,comd,machine=built-in,,,114,34,30,13,4,4,,,,0,6,10
+decision-m4,comd,machine=builtin-cpu,,,114,34,30,13,4,4,,,,0,13,26
+decision-m4,comd,symbolic-trips=off,,,114,34,30,9,4,0,,,,0,4,8
+decision-t4,comd,symbolic-trips=off,,,114,34,30,13,4,4,,,,0,4,10
+decision-m4,comd,fixed-sections=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,fixed-sections=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,strided=off,,,114,34,30,13,4,4,,,,0,4,8
+decision-m4,comd,box-work=off,,,114,34,30,12,4,3,,,,0,4,9
+decision-t4,comd,box-work=off,,,114,34,30,13,4,4,,,,0,4,10
+decision-m4,comd,cpu-branches=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,cpu-branches=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-m4,comd,maps=bound,,,114,34,30,9,4,0,,,,0,6,12
+decision-t4,comd,maps=bound,,,114,34,30,13,4,4,,,,0,6,14
+decision-t4,comd,hoist=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,gpu-alias-checks=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,"policy=naive,hoist=off",,,114,34,30,26,4,4,,,,10,0,0
+rule,comd+fp,default,,all rules on,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,114,40,32,16,6,6,3,3,0,,,
+rule,comd+fp,value-bounds=off,2.5,"bounds of i%3, x&7, i/2, j*j",114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,size-bounds=off,2.5,access range from the array's size,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,tri-ranges=off,2.5,triangular range ends bounded,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,sibling-ranges=off,2.5,span of sibling loops' ranges,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,reuse-counters=off,2.5,counter reused by sibling loops,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,field-bases=off,2.5,s->a[i] as a base,114,19,17,10,2,2,24,17,0,,,
+rule,comd+fp,field-scalars=off,2.5,integer fields as symbols,114,40,34,14,4,4,3,3,0,,,
+rule,comd+fp,known-functions=off,2.5,"builtin const functions (sqrt, ...)",114,40,32,16,6,6,3,3,0,,,
+rule,comd+fp,cross-tu=off,2.5,callees from other files,114,38,29,16,7,7,5,5,0,,,
+rule,comd+fp,linked-counters=off,2.5,"for (a = .., b = ..; ..; a++, b++)",114,29,26,12,3,3,14,8,0,,,
+rule,comd+fp,bound-checks=off,2.5,inspector for inner bound B[iv],114,38,34,12,2,2,5,5,0,,,
+rule,comd+fp,box-offsets=off,3.2,v = S; v < S + X boxes,114,42,34,16,6,6,1,1,0,,,
+rule,comd+fp,iter-locals=off,3.2,objects declared in the body,114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,typed-reads=off,3.2,unnamed reads no write may alias by type,114,42,34,16,6,6,1,1,0,,,
+rule,comd+fp,field-allocs=off,3.2,fields holding own allocations (whole-program),114,27,24,13,4,4,16,10,0,,,
+rule,comd+fp,whole-program=off,1.6,no closed-world proofs (CoMD only),114,27,24,13,4,4,16,10,0,,,
+rule,comd+fp,all rules off,,"Phase 1.6 core: affine tests, alias proofs",114,14,14,10,2,2,29,20,0,,,
+rule,comd+fp,+fp-reductions,1.4,floating-point reductions allowed (opt-in),114,43,34,16,7,7,0,0,0,,,
+rule,comd+fp,alias=assume (unsound),1.6,Phase 1.6 baseline: named pointers assumed apart; rules on the alias analysis off too,114,39,35,13,2,2,5,5,1,,,
+decision-m4,comd+fp,default,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,default,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,policy=naive,,,114,43,34,30,7,7,,,,10,30,91
+decision-m4,comd+fp,policy=all-cpu,,,114,43,34,30,7,7,,,,0,30,49
+decision-t4,comd+fp,policy=all-cpu,,,114,43,34,30,7,7,,,,0,30,49
+decision-m4,comd+fp,machine=built-in,,,114,43,34,16,7,7,,,,0,16,32
+decision-t4,comd+fp,machine=built-in,,,114,43,34,16,7,7,,,,0,9,16
+decision-m4,comd+fp,machine=builtin-cpu,,,114,43,34,16,7,7,,,,0,16,32
+decision-m4,comd+fp,symbolic-trips=off,,,114,43,34,12,7,3,,,,0,7,15
+decision-t4,comd+fp,symbolic-trips=off,,,114,43,34,16,7,7,,,,0,7,17
+decision-m4,comd+fp,fixed-sections=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,fixed-sections=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,strided=off,,,114,43,34,16,7,7,,,,0,6,12
+decision-m4,comd+fp,box-work=off,,,114,43,34,15,7,6,,,,0,7,16
+decision-t4,comd+fp,box-work=off,,,114,43,34,16,7,7,,,,0,7,17
+decision-m4,comd+fp,cpu-branches=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,cpu-branches=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-m4,comd+fp,maps=bound,,,114,43,34,12,7,3,,,,0,9,19
+decision-t4,comd+fp,maps=bound,,,114,43,34,16,7,7,,,,0,9,21
+decision-t4,comd+fp,hoist=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,gpu-alias-checks=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,"policy=naive,hoist=off",,,114,43,34,30,7,7,,,,10,0,0

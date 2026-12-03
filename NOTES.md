@@ -4563,3 +4563,88 @@ energy row matches seq):
   table through a callee-local copy of a field (`tt = table->values`), and 328 also has the
   halo exchange between. Remaining blockers: zeroReal3 row arguments (ljForce.c:158,
   eam.c:239), calls under the inspector (initAtoms.c:152, 195), qsort (timestep.c:153).
+
+## 2026-12-03 — Phase 3.3: ablations (static coverage, M4 timing, T4 notebook)
+
+New `eval/ablation/`:
+- `coverage.py`: every analysis rule off on its own (its own flag, each documented as
+  byte-identical to the commit before the rule), on PolyBench (kernel_* loops), XSBench, CoMD and
+  CoMD+-fp-reductions, run the way each harness runs P05. Counts SAFE / outermost SAFE / loops
+  given a pragma, the expert's loops, and lost loops (outermost ones apart: losing an outer loop
+  makes its inner SAFE loops outermost, so outer/par can *rise* with a rule off). A second table:
+  decision flags (never change SAFE) as loops whose target/guard changes and rewrite lines that
+  differ, on m4.json and kaggle-t4.json. Results: `results/coverage.{md,csv}`, `coverage-loops.txt`.
+- `timing.py`: PolyBench LARGE on the M4, P05 under each decision flag and the rules that change
+  PolyBench; a rewrite identical to the default is not re-timed ("same"); the rest interleaved
+  with seq and default p05, min of 5, exact dumps. `results/m4-polybench.csv`, `timing-m4.md`.
+- `builtin-cpu.json`: the built-in MachineModel CPU numbers without a gpu section (the
+  uncalibrated model on a CPU-only machine).
+- `eval/xsbench/run.py --p05-flags`; `gpu_run.py --extra` + `make_gpu_notebook.py --ablation`
+  write `eval/colab/ablation_t4.ipynb` (gated vs builtin, symbolic-off, fixed-off, strided-off,
+  maps-bound, branches-off, checks-off; only kernels whose rewrite differs run). Not run yet:
+  needs Kaggle. The default notebook's rewrites are byte-identical to before.
+
+**Static (SAFE loops; expert loops matched XSBench /5, CoMD /15, CoMD -fp in parentheses):**
+
+| rule off | PolyBench SAFE (lost outer) | XSBench | CoMD |
+|---|---|---|---|
+| default | 79 | 4 | 4 (7) |
+| ipa=coarse (1.5) | 79 | 0 | 4 (7) |
+| field-bases | 79 | 3 | 0 (2) |
+| linked-counters | 79 | 4 | 0 (3) |
+| bound-checks | 79 | 4 | 0 (2) |
+| field-allocs / whole-program | 79 | 4 | 2 (4) |
+| field-scalars | 79 | 4 | 2 (4) |
+| iter-locals | 79 | 1 | 4 (7) |
+| box-offsets, typed-reads | 79 | 4 | 4 (6) |
+| reuse-counters | 73 (6) | 4 | 4 (7) |
+| sibling-ranges | 75 (4) | 4 | 4 (7) |
+| tri-ranges | 77 (2) | 4 | 4 (7) |
+| known-functions | 76 (2) | 4 | 4 (6) |
+| cross-tu | 79 | 4 | 4 (7) |
+| value-bounds, size-bounds | 79 | 4 | 4 (7) |
+| all rules off | 70 (8) | 0 | 0 (2) |
+
+- Every Phase 2.5/3.2 rule but two moves at least one suite; value-bounds and size-bounds recover
+  nothing on the real suites (their evidence is the fuzzer's 8 loops, Phase 2.5 item 3).
+- `-alias=assume` is not a superset: it keeps Phase 1.6's byte-identical baseline, so the rules
+  built on the alias analysis are off with it (no AliasAnalyzer: the -iter-locals/-typed-reads
+  oracle and fresh-write test; main.cpp's inspector retry is Check-mode only). XSBench loses the
+  iter-locals set, CoMD the bound-checks set. Guarded loops are SAFE in both modes.
+
+**Hoisting (2.2) never fires gated on these suites.** Not the branch form: PolyBench's "not
+hoisted" notes on t4 are mostly "X and Y may overlap, and one region can't map both" (19), then
+bounds not computable before the region (6), cost (2); with -gpu-alias-checks=off still 0
+regions. Hoisting needs static disjointness, which PolyBench's pointer parameters lack (main
+passes malloc'd arrays from polybench.c). Under -policy naive it hoists durbin (3 rewrite lines).
+A fix would put the run-time overlap check on the region's condition; not done (design choice).
+
+**M4 timing (geomean over clang -O3 seq, 30 kernels; load 2-3, not a quiet machine):**
+
+| variant | kernels changed (timed code) | T4 | T10 | slower than p05 (>10%, T10) |
+|---|---|---|---|---|
+| p05 (default) | - | 1.92x | 2.24x | |
+| -symbolic-trips=off | 21 | 1.04x | 1.05x | 19 |
+| -policy all-cpu (gating off) | 25 | 1.48x | 1.47x | atax 0.06, durbin 0.01, jacobi-1d 0.01, doitgen 0.25, bicg |
+| all analysis rules off | 6 | 1.61x | 1.75x | gemm, syrk, syr2k, gramschmidt, adi -> ~1x |
+| -reuse-counters=off | 5 | 1.62x | 1.75x | the same five |
+| built-in machine model | 25 | 1.85x | 2.03x | atax 0.05, doitgen 0.47 (trmm 1.94 -> 3.12 faster) |
+| -fixed-sections=off | 3 | 1.82x | 2.04x | atax 0.05 |
+| -cpu-branches=off | 15 | 1.90x | 2.22x | durbin, jacobi-1d |
+
+All rewrites exact. Calibration matters less on the M4 CPU than gating or pricing inner trips:
+the built-in model loses 9% at T10, mostly on two kernels (and wins on trmm, a known gated miss).
+-strided is a no-op on m4.json (no column-walk keys), so it is ablated on the T4 only.
+
+**XSBench -iter-locals=off** (`results/xsbench-iter-locals-off.csv`): 1 of 5 expert loops; P05
+1.00-1.02x on event/history/nuclide (0.16-0.27 of expert) against 0.95-0.99 of expert with the
+rule (2026-12-02). opt1 1.16/1.19x (GridInit.c:85 only).
+
+Review (one agent): counts re-derived by hand and confirmed (PolyBench 155/79/53/53, CoMD,
+XSBench, last-wins for repeated flags, builtin-cpu.json = defaults, notebook payload). Fixed:
+rewrite-line diffs counted a whole file when a variant wrote no .omp.c; the hoisting and
+alias=assume explanations above (both were wrong in the first draft); timing's "changed" counted
+init_array-only changes; a resumed timing run had no seq reference (correct runs marked wrong);
+geomeans now over one common kernel set (timing.py and the notebook); strided=off row on m4
+dropped; partial-suite runs write coverage-<suites>.*; gpu_run skips the IEEE builds when
+--variants excludes them and rejects --extra gated/naive.

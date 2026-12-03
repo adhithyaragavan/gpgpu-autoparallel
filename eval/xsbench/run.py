@@ -2,6 +2,7 @@
 """Phase 3.2: P05 vs the expert OpenMP version of XSBench (CPU, this machine).
 
     eval/xsbench/run.py [--reps N] [--threads 4,10] [--configs a,b] [--out CSV]
+                        [--p05-flags "..."]
 
 1. Strip every `#pragma omp` line from XSBench's openmp-threading sources
    (fetched by fetch_xsbench.sh at a pinned commit). Each pragma line becomes
@@ -23,7 +24,8 @@
    1-minute load average after each run is recorded too.
 
 Results go to eval/xsbench/results/<name>.csv; the coverage table to
-results/coverage.txt.
+results/coverage.txt (with --p05-flags, e.g. an ablation's
+"-iter-locals=off": to <out>-coverage.txt next to the CSV).
 """
 import argparse
 import csv
@@ -100,7 +102,7 @@ def strip():
     return expert
 
 
-def p05():
+def p05(flags=()):
     """P05's rewrite in work/p05 and its per-loop records."""
     src = os.path.join(WORK, "p05-src")
     dst = os.path.join(WORK, "p05")
@@ -109,7 +111,7 @@ def p05():
             shutil.rmtree(d)
     shutil.copytree(os.path.join(WORK, "seq"), src)
     reasons = os.path.join(src, "reasons.jsonl")
-    r = run([TOOL, "-rewrite", "-machine=" + MACHINE, "-reasons=" + reasons] + FILES +
+    r = run([TOOL, "-rewrite", "-machine=" + MACHINE, "-reasons=" + reasons] + list(flags) + FILES +
             ["--", "-std=gnu99"] + SYSROOT, cwd=src)
     if r.returncode != 0:
         sys.exit("p05tool failed: " + r.stderr[-600:])
@@ -206,14 +208,20 @@ def main():
     ap.add_argument("--threads", default="4,10")
     ap.add_argument("--configs", default=",".join(CONFIGS))
     ap.add_argument("--out", default=os.path.join(HERE, "results", "m4.csv"))
+    ap.add_argument("--p05-flags", default="", help="extra p05tool flags (ablations)")
     a = ap.parse_args()
     if not os.path.isdir(SRC):
         sys.exit("run eval/xsbench/fetch_xsbench.sh first")
     expert = strip()
-    loops, report = p05()
+    flags = a.p05_flags.split()
+    loops, report = p05(flags)
     cov = coverage(expert, loops, report)
+    if flags:
+        cov = "p05tool flags: " + " ".join(flags) + "\n" + cov
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    with open(os.path.join(os.path.dirname(a.out), "coverage.txt"), "w") as f:
+    cpath = (os.path.splitext(a.out)[0] + "-coverage.txt" if flags
+             else os.path.join(os.path.dirname(a.out), "coverage.txt"))
+    with open(cpath, "w") as f:
         f.write(cov)
     print(cov)
     bins = build()
