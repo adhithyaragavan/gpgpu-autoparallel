@@ -395,6 +395,33 @@ struct Labels : RecursiveASTVisitor<Labels> {
 
 } // namespace
 
+std::string branchCopyBlocker(const ForStmt *Loop, const SourceManager &SM,
+                              const LangOptions &LO) {
+  SourceLocation Begin = Loop->getBeginLoc();
+  SourceLocation End = afterStmt(Loop, SM, LO);
+  if (Begin.isMacroID() || End.isMacroID() || !SM.isWrittenInMainFile(Begin) ||
+      !SM.isWrittenInMainFile(End) || !Rewriter::isRewritable(End))
+    return "the loop begins or ends inside a macro, so it can't be copied";
+  Labels L;
+  L.TraverseStmt(const_cast<ForStmt *>(Loop));
+  if (L.Found)
+    return "its body has a label, which a copy would define twice";
+  // A conditional directive in the loop may be closed after it (`#ifdef`
+  // in the body, `#endif` past the loop): a copy would split it. Any
+  // directive line declines, conservatively.
+  bool Invalid = false;
+  llvm::StringRef Text = Lexer::getSourceText(
+      CharSourceRange::getTokenRange(Begin, End), SM, LO, &Invalid);
+  if (Invalid)
+    return "its text could not be read";
+  llvm::SmallVector<llvm::StringRef, 16> Lines;
+  Text.split(Lines, '\n');
+  for (llvm::StringRef Line : Lines)
+    if (Line.ltrim().starts_with("#"))
+      return "it contains a preprocessor directive, which a copy could split";
+  return "";
+}
+
 std::string OmpRewriter::branchBlocker(const LoopInfo &LI) const {
   const SourceManager &SM = Rewrite.getSourceMgr();
   const LangOptions &LO = Rewrite.getLangOpts();
@@ -412,20 +439,7 @@ std::string OmpRewriter::branchBlocker(const LoopInfo &LI) const {
   for (SourceRange R : AnnotatedRanges)
     if (contains(SM, Range, R.getBegin()))
       return "a loop inside it already has a pragma";
-  // A conditional directive in the loop may be closed after it (`#ifdef`
-  // in the body, `#endif` past the loop): a copy would split it. Any
-  // directive line declines, conservatively.
-  bool Invalid = false;
-  llvm::StringRef Text = Lexer::getSourceText(
-      CharSourceRange::getTokenRange(Begin, End), SM, LO, &Invalid);
-  if (Invalid)
-    return "its text could not be read";
-  llvm::SmallVector<llvm::StringRef, 16> Lines;
-  Text.split(Lines, '\n');
-  for (llvm::StringRef Line : Lines)
-    if (Line.ltrim().starts_with("#"))
-      return "it contains a preprocessor directive, which a copy could split";
-  return "";
+  return branchCopyBlocker(LI.Loop, SM, LO);
 }
 
 bool OmpRewriter::insertBranch(const LoopInfo &LI, const std::string &Check,

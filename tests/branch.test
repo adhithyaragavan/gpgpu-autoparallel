@@ -4,7 +4,7 @@
 # Naive: each loop (but the restrict pair at line 68, proven apart) is `{ if (check) { GPU } else { original } }`; the else
 # keeps the CPU pragma with its own overlap check. The map guard (n >= 1)
 # is in the test, so the GPU pragma has no if().
-RUN: %p05 %S/branch.c -policy naive -rewrite -o %t.c -- %cflags | FileCheck --check-prefix=NAIVE %s
+RUN: %p05 %S/branch.c -hoist-checks=off -policy naive -rewrite -o %t.c -- %cflags | FileCheck --check-prefix=NAIVE %s
 NAIVE: branch line 31: if ({{.*}}) the GPU loop, else the original loop with #pragma omp parallel for if(parallel:
 NAIVE: branch line 50: if (
 NAIVE-NOT: branch line 68:
@@ -30,7 +30,7 @@ CODE: #pragma omp parallel for if(parallel:
 # guard goes in the branch test (first), not in if(target:), so a false guard
 # runs the else branch instead of host teams (gemm on the T4, NOTES.md
 # 2026-11-28).
-RUN: %p05 %S/branch.c -gpu-throughput=1000000 -gpu-bandwidth=1000000 -pcie-bandwidth=1000 -kernel-launch-us=200 -rewrite -o %t.gated.c -- %cflags | FileCheck --check-prefix=GATED %s
+RUN: %p05 %S/branch.c -hoist-checks=off -gpu-throughput=1000000 -gpu-bandwidth=1000000 -pcie-bandwidth=1000 -kernel-launch-us=200 -rewrite -o %t.gated.c -- %cflags | FileCheck --check-prefix=GATED %s
 GATED: branch line 31: if ((n >= {{[0-9]+}}) && n >= 1 && (
 RUN: FileCheck --check-prefix=GCODE %s < %t.gated.c
 GCODE-LABEL: void b_add3(
@@ -44,7 +44,7 @@ GCODE-NEXT: #pragma omp parallel for if(parallel: (n >= {{[0-9]+}}) && (
 # copy (-cpu-branches); the outermost CPU loops keep if(parallel:), and so
 # does b_ifdef's loop (261; a #endif after the loop would split in a copy).
 # Off: if(parallel:) everywhere.
-RUN: %p05 %S/branch.c -rewrite -o %t.cpu.c -- %cflags | FileCheck --check-prefix=CPU %s
+RUN: %p05 %S/branch.c -hoist-checks=off -rewrite -o %t.cpu.c -- %cflags | FileCheck --check-prefix=CPU %s
 CPU-NOT: the CPU loop
 CPU: branch line 183: if ((n >= {{[0-9]+}}) && ({{.*}})) the CPU loop, else the original loop
 CPU-NOT: the CPU loop

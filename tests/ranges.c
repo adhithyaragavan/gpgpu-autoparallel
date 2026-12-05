@@ -1,4 +1,4 @@
-// RUN: %p05 %s -- %cflags | FileCheck %s
+// RUN: %p05 -hoist-checks=off %s -- %cflags | FileCheck %s
 // CHECK: Analyzed 33 loop(s).
 // Phase 2.5: bounds for loop ranges an overlap check (and a map() section)
 // couldn't size before (boundingRange in DependenceTest.cpp).

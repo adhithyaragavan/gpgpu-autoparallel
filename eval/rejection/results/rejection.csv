@@ -1,0 +1,181 @@
+suite,unit,file,line,function,safety,primary,categories,fixable,hint_outcome,hints
+polybench,correlation,correlation.c,82,kernel_correlation,UNSAFE,array-dependence,array-dependence,0,,
+polybench,correlation,correlation.c,91,kernel_correlation,UNSAFE,array-dependence,array-dependence,0,,
+polybench,correlation,correlation.c,110,kernel_correlation,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,correlation,correlation.c,116,kernel_correlation,UNSAFE,array-dependence,array-dependence,0,,
+polybench,covariance,covariance.c,76,kernel_covariance,UNSAFE,array-dependence,array-dependence,0,,
+polybench,covariance,covariance.c,85,kernel_covariance,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,covariance,covariance.c,89,kernel_covariance,UNSAFE,array-dependence,array-dependence,0,,
+polybench,2mm,2mm.c,93,kernel_2mm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,2mm,2mm.c,100,kernel_2mm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,3mm,3mm.c,89,kernel_3mm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,3mm,3mm.c,97,kernel_3mm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,3mm,3mm.c,105,kernel_3mm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,atax,atax.c,76,kernel_atax,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,atax,atax.c,79,kernel_atax,UNSAFE,array-dependence,array-dependence,0,,
+polybench,bicg,bicg.c,85,kernel_bicg,UNSAFE,array-dependence,array-dependence,0,,
+polybench,bicg,bicg.c,88,kernel_bicg,UNSAFE,array-dependence,array-dependence,0,,
+polybench,doitgen,doitgen.c,73,kernel_doitgen,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,doitgen,doitgen.c,74,kernel_doitgen,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,doitgen,doitgen.c,77,kernel_doitgen,UNSAFE,array-dependence,array-dependence,0,,
+polybench,mvt,mvt.c,89,kernel_mvt,UNSAFE,array-dependence,array-dependence,0,,
+polybench,mvt,mvt.c,92,kernel_mvt,UNSAFE,array-dependence,array-dependence,0,,
+polybench,gemm,gemm.c,92,kernel_gemm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,gemver,gemver.c,106,kernel_gemver,UNSAFE,array-dependence,array-dependence,0,,
+polybench,gemver,gemver.c,113,kernel_gemver,UNSAFE,array-dependence,array-dependence,0,,
+polybench,gesummv,gesummv.c,87,kernel_gesummv,UNSAFE,array-dependence,array-dependence,0,,
+polybench,symm,symm.c,93,kernel_symm,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,symm,symm.c,97,kernel_symm,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: temp2) (accepts results that differ in the last bits)
+polybench,syr2k,syr2k.c,91,kernel_syr2k,UNSAFE,array-dependence,array-dependence,0,,
+polybench,syrk,syrk.c,86,kernel_syrk,UNSAFE,array-dependence,array-dependence,0,,
+polybench,trmm,trmm.c,86,kernel_trmm,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,trmm,trmm.c,88,kernel_trmm,UNSAFE,array-dependence,array-dependence,0,,
+polybench,cholesky,cholesky.c,90,kernel_cholesky,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,cholesky,cholesky.c,92,kernel_cholesky,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,cholesky,cholesky.c,93,kernel_cholesky,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,cholesky,cholesky.c,99,kernel_cholesky,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,durbin,durbin.c,77,kernel_durbin,UNSAFE,scalar-dependence,scalar-dependence unproven-dependence,0,,
+polybench,durbin,durbin.c,80,kernel_durbin,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: sum) (accepts results that differ in the last bits)
+polybench,gramschmidt,gramschmidt.c,89,kernel_gramschmidt,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,gramschmidt,gramschmidt.c,92,kernel_gramschmidt,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: nrm) (accepts results that differ in the last bits)
+polybench,gramschmidt,gramschmidt.c,100,kernel_gramschmidt,UNSAFE,array-dependence,array-dependence,0,,
+polybench,lu,lu.c,90,kernel_lu,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,lu,lu.c,91,kernel_lu,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,lu,lu.c,92,kernel_lu,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,lu,lu.c,98,kernel_lu,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,ludcmp,ludcmp.c,105,kernel_ludcmp,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,ludcmp,ludcmp.c,106,kernel_ludcmp,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,ludcmp,ludcmp.c,108,kernel_ludcmp,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: w) (accepts results that differ in the last bits)
+polybench,ludcmp,ludcmp.c,115,kernel_ludcmp,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: w) (accepts results that differ in the last bits)
+polybench,ludcmp,ludcmp.c,122,kernel_ludcmp,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,ludcmp,ludcmp.c,124,kernel_ludcmp,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: w) (accepts results that differ in the last bits)
+polybench,ludcmp,ludcmp.c,129,kernel_ludcmp,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,ludcmp,ludcmp.c,131,kernel_ludcmp,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: w) (accepts results that differ in the last bits)
+polybench,trisolv,trisolv.c,74,kernel_trisolv,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,trisolv,trisolv.c,77,kernel_trisolv,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,deriche,deriche.c,96,kernel_deriche,UNSAFE,scalar-dependence,scalar-dependence,0,,
+polybench,deriche,deriche.c,109,kernel_deriche,UNSAFE,scalar-dependence,scalar-dependence,0,,
+polybench,deriche,deriche.c,127,kernel_deriche,UNSAFE,scalar-dependence,scalar-dependence,0,,
+polybench,deriche,deriche.c,141,kernel_deriche,UNSAFE,scalar-dependence,scalar-dependence,0,,
+polybench,floyd-warshall,floyd-warshall.c,70,kernel_floyd_warshall,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,floyd-warshall,floyd-warshall.c,72,kernel_floyd_warshall,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,floyd-warshall,floyd-warshall.c,73,kernel_floyd_warshall,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,nussinov,nussinov.c,86,kernel_nussinov,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,nussinov,nussinov.c,87,kernel_nussinov,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,nussinov,nussinov.c,102,kernel_nussinov,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,adi,adi.c,96,kernel_adi,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,adi,adi.c,102,kernel_adi,UNSAFE,array-dependence,array-dependence,0,,
+polybench,adi,adi.c,108,kernel_adi,UNSAFE,array-dependence,array-dependence,0,,
+polybench,adi,adi.c,117,kernel_adi,UNSAFE,array-dependence,array-dependence,0,,
+polybench,adi,adi.c,122,kernel_adi,UNSAFE,array-dependence,array-dependence,0,,
+polybench,fdtd-2d,fdtd-2d.c,102,kernel_fdtd_2d,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,heat-3d,heat-3d.c,72,kernel_heat_3d,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,jacobi-1d,jacobi-1d.c,72,kernel_jacobi_1d,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,jacobi-2d,jacobi-2d.c,73,kernel_jacobi_2d,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+polybench,seidel-2d,seidel-2d.c,68,kernel_seidel_2d,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,seidel-2d,seidel-2d.c,69,kernel_seidel_2d,UNSAFE,array-dependence,array-dependence unproven-dependence,0,,
+polybench,seidel-2d,seidel-2d.c,70,kernel_seidel_2d,UNSAFE,array-dependence,array-dependence,0,,
+xsbench,xsbench,GridInit.c,39,grid_init_do_not_profile,UNSAFE,pointer-overlap,array-dependence pointer-overlap,0,,
+xsbench,xsbench,GridInit.c,50,grid_init_do_not_profile,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'qsort' visible in this translation unit so its effects can be analyzed
+xsbench,xsbench,GridInit.c,103,grid_init_do_not_profile,UNKNOWN,pointer-overlap,pointer-overlap,0,,
+xsbench,xsbench,GridInit.c,106,grid_init_do_not_profile,UNSAFE,non-affine-subscript,array-dependence non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,GridInit.c,109,grid_init_do_not_profile,UNKNOWN,non-affine-subscript,non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,GridInit.c,141,grid_init_do_not_profile,UNKNOWN,non-affine-subscript,non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,GridInit.c,146,grid_init_do_not_profile,UNKNOWN,non-affine-subscript,non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,Materials.c,38,load_mats,UNSAFE,array-dependence,array-dependence,0,,
+xsbench,xsbench,Materials.c,104,load_concs,UNSAFE,non-affine-subscript,array-dependence non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,Materials.c,105,load_concs,UNSAFE,non-affine-subscript,array-dependence non-affine-subscript pointer-overlap,0,,
+xsbench,xsbench,Simulation.c,102,run_event_based_simulation,UNSAFE,scalar-dependence,scalar-dependence,0,,
+xsbench,xsbench,Simulation.c,176,run_history_based_simulation,UNSAFE,unknown-base,array-dependence pointer-overlap scalar-dependence shared-scalar unknown-base,0,,
+xsbench,xsbench,Simulation.c,208,run_history_based_simulation,UNSAFE,scalar-dependence,scalar-dependence,0,,
+xsbench,xsbench,Simulation.c,226,run_history_based_simulation,UNSAFE,scalar-dependence,scalar-dependence,0,,
+xsbench,xsbench,Simulation.c,364,calculate_macro_xs,UNSAFE,unknown-base,array-dependence unknown-base,0,,
+xsbench,xsbench,Simulation.c,450,pick_mat,UNKNOWN,early-exit,early-exit,0,,
+xsbench,xsbench,Simulation.c,453,pick_mat,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: running) (accepts results that differ in the last bits)
+xsbench,xsbench,Simulation.c,773,run_event_based_simulation_optimization_1,UNKNOWN,indirect-subscript,indirect-subscript pointer-overlap,0,,
+xsbench,xsbench,Simulation.c,778,run_event_based_simulation_optimization_1,UNSAFE,array-dependence,array-dependence,0,,
+xsbench,xsbench,Simulation.c,787,run_event_based_simulation_optimization_1,UNKNOWN,recursion,indirect-subscript pointer-overlap recursion,0,,
+xsbench,xsbench,Simulation.c,802,run_event_based_simulation_optimization_1,UNSAFE,scalar-dependence,scalar-dependence,0,,
+xsbench,xsbench,Simulation.c,855,run_event_based_simulation_optimization_1,UNSAFE,scalar-dependence,scalar-dependence,0,,
+xsbench,xsbench,io.c,32,center_print,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fputs' visible in this translation unit so its effects can be analyzed
+xsbench,xsbench,io.c,281,read_CLI,UNSAFE,loop-shape,loop-shape opaque-callee scalar-dependence,0,,make the definition of 'strcmp' visible in this translation unit so its effects can be analyzed; make the definition of 'atoi' visible in this translation unit so its effects can be analyzed; make the definition of 'printf' visible in this translation unit so its effects can be analyzed; make the definition of 'exit' visible in this translation unit so its effects can be analyzed; make the definition of 'atol' visible in this translation unit so its effects can be analyzed
+comd,comd,CoMD.c,115,main,UNKNOWN,loop-shape,loop-shape,0,,
+comd,comd,CoMD.c,332,sumAtoms,UNSAFE,pointer-overlap,array-dependence pointer-overlap,0,,
+comd,comd,cmdLineParser.c,161,processArgs,UNSAFE,opaque-callee,opaque-callee scalar-dependence unknown-base,0,,make the definition of '__builtin___strcat_chk' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin_object_size' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,239,eamForce,UNKNOWN,unknown-base,unknown-base,0,,
+comd,comd,eam.c,250,eamForce,UNSAFE,unknown-base,fp-reduction pointer-overlap unknown-base unproven-dependence,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,255,eamForce,UNSAFE,unknown-base,array-dependence fp-reduction pointer-overlap unknown-base,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,261,eamForce,UNSAFE,unknown-base,fp-reduction pointer-overlap unknown-base,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,264,eamForce,UNSAFE,unknown-base,array-dependence fp-reduction pointer-overlap unknown-base,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,269,eamForce,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: r2) (accepts results that differ in the last bits)
+comd,comd,eam.c,305,eamForce,UNSAFE,unknown-base,fp-reduction pointer-overlap unknown-base unproven-dependence,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,310,eamForce,UNSAFE,unknown-base,fp-reduction pointer-overlap unknown-base,0,,rerun with -fp-reductions to get reduction(+: etot) (accepts results that differ in the last bits)
+comd,comd,eam.c,328,eamForce,UNKNOWN,unknown-base,pointer-overlap unknown-base unproven-dependence,0,,
+comd,comd,eam.c,333,eamForce,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,eam.c,339,eamForce,UNKNOWN,unknown-base,pointer-overlap unknown-base,0,,
+comd,comd,eam.c,342,eamForce,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,eam.c,347,eamForce,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: r2) (accepts results that differ in the last bits)
+comd,comd,eam.c,582,printTableData,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fprintf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,681,eamReadSetfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,686,eamReadSetfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,691,eamReadSetfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,791,eamReadFuncfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,796,eamReadFuncfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,eam.c,808,eamReadFuncfl,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fscanf' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,168,initAtomHaloExchange,UNKNOWN,opaque-callee,opaque-callee pointer-overlap unknown-base,0,,make the definition of 'malloc' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,171,initAtomHaloExchange,UNKNOWN,opaque-callee,opaque-callee unknown-base,0,,make the definition of 'malloc' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,174,initAtomHaloExchange,UNKNOWN,unknown-base,unknown-base,0,,
+comd,comd,haloExchange.c,229,initForceHaloExchange,UNKNOWN,opaque-callee,opaque-callee pointer-overlap unknown-base,0,,make the definition of 'malloc' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,249,haloExchange,UNKNOWN,indirect-call,indirect-call opaque-callee unknown-base unproven-dependence,0,,make the definition of 'malloc' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin___memcpy_chk' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin_object_size' visible in this translation unit so its effects can be analyzed; make the definition of 'free' visible in this translation unit so its effects can be analyzed; make the definition of 'gettimeofday' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,346,mkAtomCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,347,mkAtomCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,348,mkAtomCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,376,loadAtomsBuffer,UNSAFE,non-affine-subscript,non-affine-subscript pointer-overlap scalar-dependence,0,,
+comd,comd,haloExchange.c,380,loadAtomsBuffer,UNSAFE,non-affine-subscript,non-affine-subscript pointer-overlap scalar-dependence,0,,
+comd,comd,haloExchange.c,414,unloadAtomsBuffer,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,haloExchange.c,432,destroyAtomsExchange,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'free' visible in this translation unit so its effects can be analyzed
+comd,comd,haloExchange.c,479,mkForceSendCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,480,mkForceSendCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,481,mkForceSendCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,528,mkForceRecvCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,529,mkForceRecvCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,530,mkForceRecvCellList,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,
+comd,comd,haloExchange.c,552,loadForceBuffer,UNSAFE,non-affine-subscript,non-affine-subscript pointer-overlap scalar-dependence,0,,
+comd,comd,haloExchange.c,556,loadForceBuffer,UNSAFE,non-affine-subscript,non-affine-subscript pointer-overlap scalar-dependence,0,,
+comd,comd,haloExchange.c,581,unloadForceBuffer,UNSAFE,pointer-overlap,pointer-overlap scalar-dependence unproven-dependence,0,,
+comd,comd,haloExchange.c,585,unloadForceBuffer,UNSAFE,pointer-overlap,pointer-overlap scalar-dependence,0,,
+comd,comd,haloExchange.c,598,destroyForceExchange,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'free' visible in this translation unit so its effects can be analyzed
+comd,comd,initAtoms.c,39,initAtoms,UNKNOWN,unknown-base,unknown-base,0,,
+comd,comd,initAtoms.c,80,createFccLattice,UNKNOWN,pointer-overlap,pointer-overlap,0,,
+comd,comd,initAtoms.c,88,createFccLattice,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,initAtoms.c,89,createFccLattice,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,initAtoms.c,90,createFccLattice,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,initAtoms.c,91,createFccLattice,UNSAFE,unknown-base,array-dependence pointer-overlap unknown-base,0,,
+comd,comd,initAtoms.c,152,setTemperature,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+comd,comd,initAtoms.c,195,randomDisplacements,UNKNOWN,unproven-dependence,unproven-dependence,0,,
+comd,comd,initAtoms.c,219,computeVcm,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: v0) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v1) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v2) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v3) (accepts results that differ in the last bits)
+comd,comd,initAtoms.c,221,computeVcm,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: v0) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v1) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v2) (accepts results that differ in the last bits); rerun with -fp-reductions to get reduction(+: v3) (accepts results that differ in the last bits)
+comd,comd,linkCells.c,106,initLinkCells,UNKNOWN,pointer-overlap,pointer-overlap,0,,
+comd,comd,linkCells.c,113,initLinkCells,UNKNOWN,opaque-callee,opaque-callee unknown-base,0,,make the definition of 'malloc' visible in this translation unit so its effects can be analyzed
+comd,comd,linkCells.c,118,initLinkCells,UNKNOWN,unknown-base,unknown-base,0,,
+comd,comd,linkCells.c,150,getNeighborBoxes,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,"declare parameter 'nbrBoxes' of 'getNeighborBoxes' restrict, if no call lets what 'nbrBoxes' points to overlap anything else 'getNeighborBoxes' accesses (here 'boxes'): restrict promises that for the whole function"
+comd,comd,linkCells.c,151,getNeighborBoxes,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,"declare parameter 'nbrBoxes' of 'getNeighborBoxes' restrict, if no call lets what 'nbrBoxes' points to overlap anything else 'getNeighborBoxes' accesses (here 'boxes'): restrict promises that for the whole function"
+comd,comd,linkCells.c,152,getNeighborBoxes,UNSAFE,unknown-base,non-affine-subscript pointer-overlap scalar-dependence unknown-base,0,,"declare parameter 'nbrBoxes' of 'getNeighborBoxes' restrict, if no call lets what 'nbrBoxes' points to overlap anything else 'getNeighborBoxes' accesses (here 'boxes'): restrict promises that for the whole function"
+comd,comd,linkCells.c,291,updateLinkCells,UNSAFE,opaque-callee,array-dependence opaque-callee pointer-overlap unknown-base,0,,make the definition of '__builtin___memcpy_chk' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin_object_size' visible in this translation unit so its effects can be analyzed
+comd,comd,linkCells.c,310,maxOccupancy,UNSAFE,shared-scalar,shared-scalar,0,,
+comd,comd,linkCells.c,384,emptyHaloCells,UNKNOWN,pointer-overlap,pointer-overlap,0,,
+comd,comd,ljForce.c,158,ljForce,UNKNOWN,unknown-base,unknown-base,0,,
+comd,comd,ljForce.c,173,ljForce,UNSAFE,unproven-dependence,fp-reduction unproven-dependence,0,,rerun with -fp-reductions to get reduction(+: ePot) (accepts results that differ in the last bits)
+comd,comd,ljForce.c,178,ljForce,UNSAFE,array-dependence,array-dependence fp-reduction,0,,rerun with -fp-reductions to get reduction(+: ePot) (accepts results that differ in the last bits)
+comd,comd,ljForce.c,187,ljForce,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: ePot) (accepts results that differ in the last bits)
+comd,comd,ljForce.c,191,ljForce,UNSAFE,array-dependence,array-dependence fp-reduction,0,,rerun with -fp-reductions to get reduction(+: ePot) (accepts results that differ in the last bits)
+comd,comd,ljForce.c,195,ljForce,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: r2) (accepts results that differ in the last bits)
+comd,comd,performanceTimers.c,135,printPerformanceResults,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fprintf' visible in this translation unit so its effects can be analyzed
+comd,comd,performanceTimers.c,151,printPerformanceResults,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fprintf' visible in this translation unit so its effects can be analyzed
+comd,comd,performanceTimers.c,192,printPerformanceResultsYaml,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fprintf' visible in this translation unit so its effects can be analyzed
+comd,comd,performanceTimers.c,206,printPerformanceResultsYaml,UNKNOWN,opaque-callee,opaque-callee,0,,make the definition of 'fprintf' visible in this translation unit so its effects can be analyzed
+comd,comd,random.c,71,mkSeed,UNSAFE,array-dependence,array-dependence,0,,
+comd,comd,timestep.c,35,timestep,UNKNOWN,indirect-call,indirect-call opaque-callee pointer-overlap unknown-base unproven-dependence,0,,make the definition of 'gettimeofday' visible in this translation unit so its effects can be analyzed; make the definition of 'qsort' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin___memcpy_chk' visible in this translation unit so its effects can be analyzed; make the definition of '__builtin_object_size' visible in this translation unit so its effects can be analyzed; make the definition of 'malloc' visible in this translation unit so its effects can be analyzed; make the definition of 'free' visible in this translation unit so its effects can be analyzed
+comd,comd,timestep.c,108,kineticEnergy,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: kenergy) (accepts results that differ in the last bits)
+comd,comd,timestep.c,110,kineticEnergy,UNSAFE,fp-reduction,fp-reduction,1,fixed,rerun with -fp-reductions to get reduction(+: kenergy) (accepts results that differ in the last bits)
+comd,comd,timestep.c,153,redistributeAtoms,UNKNOWN,opaque-callee,opaque-callee unknown-base,0,,make the definition of 'qsort' visible in this translation unit so its effects can be analyzed

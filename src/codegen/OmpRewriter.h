@@ -188,6 +188,13 @@ struct RewriteSummary {
   std::vector<std::string> Branches;
 };
 
+/// Phase 3.2: why Loop's text can't be copied into `if (c) <GPU loop> else
+/// <copy>` (a macro end, a label, a preprocessor line); empty if it can.
+/// Hoisting asks it too, for loops a checked region branches (Phase 3.3).
+std::string branchCopyBlocker(const clang::ForStmt *Loop,
+                              const clang::SourceManager &SM,
+                              const clang::LangOptions &LO);
+
 /// Applies ProfitabilityVerdicts to a Rewriter. One instance per translation
 /// unit: offer it every loop via rewriteLoop, then call finalize() once.
 class OmpRewriter {

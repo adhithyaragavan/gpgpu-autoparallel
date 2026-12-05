@@ -28,7 +28,21 @@
 //     (a local) declared before R in a block or for header around it; bases
 //     included, so pointer swaps are refused;
 //   - mapped bases are parameters or arrays, and every pair is proven apart
-//     statically (`restrict` only for a pair with a write);
+//     statically (`restrict` only for a pair with a write), or (Phase 3.3,
+//     -hoist-checks, with -gpu-alias-checks) tested apart at run time: the
+//     test that the two hulls don't overlap joins C. With the map guards in
+//     C, every base's accesses lie in its hull, so C also implies the
+//     overlap checks the loops' own safety rests on (they become
+//     candidates too). Such a region's GPU loops are written
+//     `{ if (C) { GPU loop } else { host version } }` (OmpRewriter's
+//     branch): when C is false nothing is mapped and each runs its guarded
+//     CPU pragma or the plain loop. A loop whose text can't be copied
+//     (branchCopyBlocker) refuses the region. A loop that checks a pair
+//     itself has its bases' pairs that only restrict (or nothing) keeps
+//     apart tested on the hulls too: restrict keeps accesses apart, not
+//     hulls, and a region that doesn't cover a loop's own check would let
+//     it run on the host on resident data. Pair tests use the hull ends as
+//     written (not the p05_lo constants of `Decls`);
 //   - every loop in R that touches mapped data and can be offloaded is (a
 //     host loop on resident data would see stale values);
 //   - host code in R that touches mapped data only subscripts a mapped base
@@ -65,9 +79,15 @@
 // first T that pays, `trip >= T` for each such loop joins C (so below T
 // everything runs on the host, as for any false C).
 //
+// Bounds written into C (a loop's first test, `trip >= T`) are source text:
+// whole macro expansions (`_PB_TSTEPS`) count, as in cost guards (Phase 3.3,
+// -hoist-macros; off: a macro bound refuses the region), unless the region
+// has a preprocessor line, which could redefine the macro after its start.
+//
 // The largest candidate is tried first: each function's top-level run of
 // statements, then each enclosing loop, recursing inward on failure.
-// -hoist=off keeps per-loop maps (ablation baseline).
+// -hoist=off keeps per-loop maps (ablation baseline); -hoist-checks=off
+// -hoist-macros=off is byte-identical to the hoisting before Phase 3.3.
 
 #ifndef P05_ANALYSIS_HOISTING_H
 #define P05_ANALYSIS_HOISTING_H

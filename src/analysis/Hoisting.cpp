@@ -1,6 +1,7 @@
 #include "analysis/Hoisting.h"
 #include "analysis/CrossTU.h"
 #include "analysis/SourceText.h"
+#include "codegen/OmpRewriter.h"
 
 #include "clang/AST/ParentMapContext.h"
 #include "clang/AST/RecursiveASTVisitor.h"
@@ -33,6 +34,40 @@ static llvm::cl::opt<HoistMode> FlagHoist(
     llvm::cl::init(HoistMode::On), llvm::cl::cat(optionCategory()));
 
 HoistMode hoistModeFromFlags() { return FlagHoist; }
+
+namespace {
+enum class HoistChecks { On, Off };
+}
+static llvm::cl::opt<HoistChecks> FlagHoistChecks(
+    "hoist-checks",
+    llvm::cl::desc("Hoist GPU loops whose arrays are only checked apart at "
+                   "run time (Phase 3.3; needs -gpu-alias-checks)"),
+    llvm::cl::values(
+        clEnumValN(HoistChecks::On, "on",
+                   "the region's condition tests its sections apart, and "
+                   "its loops become if (C) GPU else host (default)"),
+        clEnumValN(HoistChecks::Off, "off",
+                   "such loops never join a region (ablation baseline)")),
+    llvm::cl::init(HoistChecks::On), llvm::cl::cat(optionCategory()));
+
+namespace {
+enum class HoistMacros { On, Off };
+}
+static llvm::cl::opt<HoistMacros> FlagHoistMacros(
+    "hoist-macros",
+    llvm::cl::desc("Write macro bounds (whole expansions) into a region's "
+                   "condition (Phase 3.3)"),
+    llvm::cl::values(
+        clEnumValN(HoistMacros::On, "on", "as spelled (default)"),
+        clEnumValN(HoistMacros::Off, "off",
+                   "a macro bound refuses the region (ablation baseline)")),
+    llvm::cl::init(HoistMacros::On), llvm::cl::cat(optionCategory()));
+static bool hoistMacros() { return FlagHoistMacros == HoistMacros::On; }
+
+/// Phase 3.3: run-time overlap checks on a region (FlagHoistChecks).
+static bool hoistChecks() {
+  return FlagHoistChecks == HoistChecks::On && gpuAliasChecksFromFlags();
+}
 
 namespace {
 
@@ -388,14 +423,32 @@ struct HoistPlanner::Impl {
   /// call, a side effect, or a read of memory (*p, p->f, a[i]): only names
   /// can be checked unchanged in a region, and C is evaluated again at
   /// every pragma in it.
+  /// Phase 3.3: exprText wrote macro text in the region being tried.
+  bool MacroText = false;
   bool exprText(const Expr *E, std::string &Out,
                 llvm::SetVector<const VarDecl *> &Names) {
     SourceRange SR = E->getSourceRange();
-    if (SR.getBegin().isMacroID() || SR.getEnd().isMacroID())
-      return false;
-    Out = Lexer::getSourceText(CharSourceRange::getTokenRange(SR), SM,
-                               P.Ctx.getLangOpts())
-              .str();
+    if (SR.getBegin().isMacroID() || SR.getEnd().isMacroID()) {
+      // Phase 3.3 (-hoist-macros): a range that is whole macro expansions
+      // (`_PB_TSTEPS`, `_PB_N - 1`) is written as spelled, as loop bounds
+      // already are in cost guards (LoopAnalysis getSourceText). Names
+      // inside the expansion are still checked (the visitor below sees the
+      // expanded AST); only object-like use on one line.
+      if (!hoistMacros())
+        return false;
+      Out = Lexer::getSourceText(CharSourceRange::getTokenRange(SR), SM,
+                                 P.Ctx.getLangOpts())
+                .str();
+      if (Out.empty() || Out.find_first_of("\n\r") != std::string::npos)
+        return false;
+      // The region's start may not see the same macro (review): checked
+      // against the region's own lines once it is known.
+      MacroText = true;
+    } else {
+      Out = Lexer::getSourceText(CharSourceRange::getTokenRange(SR), SM,
+                                 P.Ctx.getLangOpts())
+                .str();
+    }
     struct N : RecursiveASTVisitor<N> {
       llvm::SetVector<const VarDecl *> *Names;
       bool Ok = true;
@@ -475,7 +528,11 @@ struct HoistPlanner::Impl {
       GpuAble[K] = Ok && V[K].Evaluated && V[K].RangeMaps &&
                    S.Verdict == SafetyVerdict::Safe && Plans[K] &&
                    Plans[K]->Mappable && S.CalleesMappable &&
-                   S.AliasGuard.empty() && Plans[K]->SectionApart.empty();
+                   ((S.AliasGuard.empty() && Plans[K]->SectionApart.empty()) ||
+                    // Phase 3.3: the region tests its sections apart. Not
+                    // the bound inspectors (CPU only, as for a branch).
+                    (hoistChecks() &&
+                     S.AliasGuard.find("p05_") == std::string::npos));
     }
     // A target construct may not run inside another construct
     // (declineNestedConstructs): no loop goes to the GPU here that calls a
@@ -830,6 +887,7 @@ struct HoistPlanner::Impl {
                  const std::vector<const Stmt *> &After) {
     const SourceRange RR = rangeOf(R);
     const unsigned Line = SM.getPresumedLineNumber(RR.getBegin());
+    MacroText = false;
     const bool Braces = Block != nullptr;
     auto InR = [&](int K) { return inRange(RR, P.Loops[K].Loop->getBeginLoc()); };
 
@@ -866,11 +924,17 @@ struct HoistPlanner::Impl {
     };
     // Phase 3.2: its GPU branch would find the region's device copies, and
     // the updates around it as host code would overwrite what it wrote.
-    for (int K : Members)
-      if (V[K].Target == OffloadTarget::GpuOffload && V[K].AliasBranch &&
-          !AncestorInR(K, [&](int A) { return Emitted[A]; }))
-        return Fail("line " + std::to_string(P.Loops[K].Line) +
-                    " offloads behind a run-time overlap check");
+    // Phase 3.3 (-hoist-checks): unless it becomes one of the region's GPU
+    // loops (tested below, once they are known).
+    auto Branching = [&](int K) {
+      return V[K].Target == OffloadTarget::GpuOffload && V[K].AliasBranch &&
+             !AncestorInR(K, [&](int A) { return Emitted[A]; });
+    };
+    if (!hoistChecks())
+      for (int K : Members)
+        if (Branching(K))
+          return Fail("line " + std::to_string(P.Loops[K].Line) +
+                      " offloads behind a run-time overlap check");
 
     // Mapped bases; then every other loop that touches them and can go to
     // the GPU joins (a host loop on resident data would read stale values).
@@ -907,6 +971,12 @@ struct HoistPlanner::Impl {
     }
     if (M.empty())
       return Fail("its GPU loops map no arrays");
+    if (hoistChecks())
+      for (int K : Members)
+        if (Branching(K) && !Sites.count(K) &&
+            !AncestorInR(K, [&](int A) { return Sites.count(A) > 0; }))
+          return Fail("line " + std::to_string(P.Loops[K].Line) +
+                      " offloads behind a run-time overlap check");
     // Phase 3.2 (-box-work): a guard that sums a table at run time reads
     // memory the region may hold on the device; it can't be part of C.
     for (int K : Sites)
@@ -1184,16 +1254,71 @@ struct HoistPlanner::Impl {
       for (const ArrayRegion &Reg : Plans[K]->Regions)
         if (Reg.Written)
           SiteWritten.insert(canon(Reg.Base));
+    // Phase 3.3 (-hoist-checks): a pair not proven apart is tested apart
+    // at run time, on the hulls, in C. When C holds, every base's accesses
+    // lie in its hull (the map guards are in C too), so the loops' own
+    // overlap checks hold as well; when it doesn't, nothing is mapped and
+    // each GPU loop runs its host version (the branch below).
+    std::vector<std::pair<const VarDecl *, const VarDecl *>> ApartPairs;
     if (P.Alias)
       for (size_t I = 0; I < M.size(); ++I)
         for (size_t J = I + 1; J < M.size(); ++J) {
           const AliasProof Pr = P.Alias->proof(F, M[I], M[J]);
           const bool AnyWrite = SiteWritten.count(M[I]) || SiteWritten.count(M[J]);
           if (Pr == AliasProof::Unproven ||
-              (Pr == AliasProof::Restrict && !AnyWrite))
-            return Fail(quoted(M[I]) + " and " + quoted(M[J]) +
-                        " may overlap, and one region can't map both");
+              (Pr == AliasProof::Restrict && !AnyWrite)) {
+            if (!hoistChecks())
+              return Fail(quoted(M[I]) + " and " + quoted(M[J]) +
+                          " may overlap, and one region can't map both");
+            ApartPairs.emplace_back(M[I], M[J]);
+          }
         }
+    // A loop that checks a pair itself (its AliasGuard or SectionApart)
+    // has every pair of its bases that only `restrict` or nothing keeps
+    // apart tested on the hulls too, whatever the region-level proof says:
+    // restrict keeps apart what is accessed, not the hulls (review: a
+    // read-only restrict pair in one loop, written in another, mapped
+    // overlapping), and a region whose C doesn't cover a loop's own check
+    // would let that loop run on the host on resident data (review).
+    if (hoistChecks())
+      for (int K : Sites) {
+        if (Safety[K].AliasGuard.empty() && Plans[K]->SectionApart.empty())
+          continue;
+        llvm::SetVector<const VarDecl *> Bs;
+        for (const ArrayRegion &Reg : Plans[K]->Regions)
+          Bs.insert(canon(Reg.Base));
+        bool Any = false;
+        for (size_t I = 0; I < Bs.size(); ++I)
+          for (size_t J = I + 1; J < Bs.size(); ++J) {
+            const AliasProof Pr =
+                P.Alias ? P.Alias->proof(F, Bs[I], Bs[J]) : AliasProof::Unproven;
+            if (Pr != AliasProof::Unproven && Pr != AliasProof::Restrict)
+              continue;
+            Any = true;
+            auto Same = [&](const std::pair<const VarDecl *, const VarDecl *> &Q) {
+              return (Q.first == Bs[I] && Q.second == Bs[J]) ||
+                     (Q.first == Bs[J] && Q.second == Bs[I]);
+            };
+            if (!llvm::any_of(ApartPairs, Same))
+              ApartPairs.emplace_back(Bs[I], Bs[J]);
+          }
+        if (!Any)
+          return Fail("line " + std::to_string(P.Loops[K].Line) +
+                      " checks an overlap at run time that the region can't "
+                      "test on its sections");
+      }
+    // Each GPU loop of a checked region is copied into `if (C) <GPU loop>
+    // else <host loop>` (OmpRewriter::insertBranch): a host run of it on
+    // resident data would read stale values, so a loop that can't be
+    // copied fails the region here, not in the rewriter.
+    const bool Checked = !ApartPairs.empty();
+    if (Checked)
+      for (int K : Sites)
+        if (std::string Why = branchCopyBlocker(
+                P.Loops[K].Loop, P.Ctx.getSourceManager(), P.Ctx.getLangOpts());
+            !Why.empty())
+          return Fail("its overlap check needs a host copy of line " +
+                      std::to_string(P.Loops[K].Line) + ", but " + Why);
 
     // --- host code ----------------------------------------------------------
     struct Pending {
@@ -1429,6 +1554,8 @@ struct HoistPlanner::Impl {
 
     // --- the region ---------------------------------------------------------
     std::map<const VarDecl *, std::string> SectionOf;
+    std::map<const VarDecl *, Section> HullOf;
+    std::map<const VarDecl *, uint64_t> UnitOf;
     std::string Maps, Decls;
     for (const VarDecl *B : M) {
       std::vector<const ArrayRegion *> Regs;
@@ -1440,6 +1567,10 @@ struct HoistPlanner::Impl {
       Section Hull = hullSection(Regs, Bad);
       if (Hull.empty())
         return Fail(Bad);
+      // The pair tests use the ends as written: they go in if() clauses
+      // and branch tests, not in a section, and the p05_lo/p05_len
+      // constants are only declared when the region is emitted (review).
+      HullOf[B] = Hull;
       // Clang 22 turns a `?:` inside a `target data` section into invalid
       // IR: such ends go into constants declared just before the region.
       if (Hull.Start.find('?') != std::string::npos ||
@@ -1452,11 +1583,45 @@ struct HoistPlanner::Impl {
       }
       const std::string Sec = Hull.text();
       SectionOf[B] = Sec;
+      UnitOf[B] = Regs.front()->ElemBytes;
       // Never `from`: a loop that would have written the whole section may
       // not run on this entry, and the region's end would copy the device's
       // uninitialized memory back.
       const bool W = RegionWritten.count(B) > 0;
       Maps += std::string(" map(") + (W ? "tofrom" : "to") + ": " + Sec + ")";
+    }
+    // Phase 3.3 (-hoist-macros, review): macro text written at the region's
+    // start must mean there what it means at its loops: no preprocessor
+    // line inside the region (a #define, #undef or #if could change it).
+    if (MacroText) {
+      bool Invalid = false;
+      llvm::StringRef Text = Lexer::getSourceText(
+          CharSourceRange::getTokenRange(RR), SM, P.Ctx.getLangOpts(), &Invalid);
+      llvm::SmallVector<llvm::StringRef, 32> Lines;
+      Text.split(Lines, '\n');
+      if (Invalid || llvm::any_of(Lines, [](llvm::StringRef L) {
+            return L.ltrim().starts_with("#");
+          }))
+        return Fail("a macro bound would be written at its start, and a "
+                    "preprocessor line inside it may change the macro");
+    }
+    // Phase 3.3: the hulls of pairs not proven apart, tested apart (bytes,
+    // as RegionPlan::SectionApart).
+    for (const auto &[X, Y] : ApartPairs) {
+      if (!UnitOf[X] || !UnitOf[Y])
+        return Fail(quoted(X) + " and " + quoted(Y) +
+                    " may overlap, and a section's size is unknown");
+      auto Lo = [&](const VarDecl *B) {
+        return "(" + std::string(IntPtrType) + ")" + B->getNameAsString() +
+               " + " + std::to_string(UnitOf[B]) + " * (" +
+               std::string(IntPtrType) + ")(" + HullOf[B].Start + ")";
+      };
+      auto Hi = [&](const VarDecl *B) {
+        return Lo(B) + " + " + std::to_string(UnitOf[B]) + " * (" +
+               std::string(IntPtrType) + ")(" + HullOf[B].Len + ")";
+      };
+      C += std::string(C.empty() ? "" : " && ") + "(" + Hi(X) + " <= " +
+           Lo(Y) + " || " + Hi(Y) + " <= " + Lo(X) + ")";
     }
     const std::string If = C.empty() ? "" : " if(" + C + ")";
 
@@ -1488,9 +1653,20 @@ struct HoistPlanner::Impl {
       X.Target = OffloadTarget::GpuOffload;
       X.GuardExpr.reset();
       X.MapGuard = C;
+      if (Checked) {
+        // `if (C) <GPU loop, no if()> else <host loop>`: C carries every
+        // check (OmpRewriter's branch test is GuardExpr && MapGuard &&
+        // BranchCheck, so C goes in once).
+        X.AliasBranch = true;
+        X.BranchCheck = C;
+        X.MapGuard.clear();
+      }
       std::string Note = "data region (line " + std::to_string(Line) +
                          "): resident in target data" + If;
       Note += ShareNote[K];
+      if (Checked)
+        Note += "; behind the region's run-time overlap check: if (C) the "
+                "GPU loop, else its host version";
       if (Was != OffloadTarget::GpuOffload)
         Note += PolicyNaive() || SharedGpu[K]
                     ? "; GPU_OFFLOAD there: its share of the region's "

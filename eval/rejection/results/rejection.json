@@ -1,0 +1,163 @@
+{
+ "suites": [
+  "polybench",
+  "xsbench",
+  "comd"
+ ],
+ "categories": [
+  "loop-shape",
+  "early-exit",
+  "indirect-call",
+  "opaque-callee",
+  "recursion",
+  "unknown-base",
+  "indirect-subscript",
+  "non-affine-subscript",
+  "pointer-overlap",
+  "array-dependence",
+  "scalar-dependence",
+  "unproven-dependence",
+  "shared-scalar",
+  "fp-reduction"
+ ],
+ "loops": {
+  "polybench": 155,
+  "xsbench": 32,
+  "comd": 114
+ },
+ "safe": {
+  "polybench": 79,
+  "xsbench": 8,
+  "comd": 34
+ },
+ "rejected": {
+  "polybench": 76,
+  "xsbench": 24,
+  "comd": 80
+ },
+ "primary": {
+  "polybench": {
+   "loop-shape": 0,
+   "early-exit": 0,
+   "indirect-call": 0,
+   "opaque-callee": 0,
+   "recursion": 0,
+   "unknown-base": 0,
+   "indirect-subscript": 0,
+   "non-affine-subscript": 0,
+   "pointer-overlap": 0,
+   "array-dependence": 39,
+   "scalar-dependence": 5,
+   "unproven-dependence": 25,
+   "shared-scalar": 0,
+   "fp-reduction": 7
+  },
+  "xsbench": {
+   "loop-shape": 1,
+   "early-exit": 1,
+   "indirect-call": 0,
+   "opaque-callee": 2,
+   "recursion": 1,
+   "unknown-base": 2,
+   "indirect-subscript": 1,
+   "non-affine-subscript": 6,
+   "pointer-overlap": 2,
+   "array-dependence": 2,
+   "scalar-dependence": 5,
+   "unproven-dependence": 0,
+   "shared-scalar": 0,
+   "fp-reduction": 1
+  },
+  "comd": {
+   "loop-shape": 1,
+   "early-exit": 0,
+   "indirect-call": 2,
+   "opaque-callee": 20,
+   "recursion": 0,
+   "unknown-base": 32,
+   "indirect-subscript": 0,
+   "non-affine-subscript": 4,
+   "pointer-overlap": 6,
+   "array-dependence": 3,
+   "scalar-dependence": 0,
+   "unproven-dependence": 3,
+   "shared-scalar": 1,
+   "fp-reduction": 8
+  }
+ },
+ "any": {
+  "polybench": {
+   "loop-shape": 0,
+   "early-exit": 0,
+   "indirect-call": 0,
+   "opaque-callee": 0,
+   "recursion": 0,
+   "unknown-base": 0,
+   "indirect-subscript": 0,
+   "non-affine-subscript": 0,
+   "pointer-overlap": 0,
+   "array-dependence": 39,
+   "scalar-dependence": 5,
+   "unproven-dependence": 36,
+   "shared-scalar": 0,
+   "fp-reduction": 7
+  },
+  "xsbench": {
+   "loop-shape": 1,
+   "early-exit": 1,
+   "indirect-call": 0,
+   "opaque-callee": 3,
+   "recursion": 1,
+   "unknown-base": 2,
+   "indirect-subscript": 2,
+   "non-affine-subscript": 6,
+   "pointer-overlap": 11,
+   "array-dependence": 8,
+   "scalar-dependence": 7,
+   "unproven-dependence": 0,
+   "shared-scalar": 1,
+   "fp-reduction": 1
+  },
+  "comd": {
+   "loop-shape": 1,
+   "early-exit": 0,
+   "indirect-call": 2,
+   "opaque-callee": 22,
+   "recursion": 0,
+   "unknown-base": 41,
+   "indirect-subscript": 0,
+   "non-affine-subscript": 16,
+   "pointer-overlap": 41,
+   "array-dependence": 14,
+   "scalar-dependence": 19,
+   "unproven-dependence": 9,
+   "shared-scalar": 1,
+   "fp-reduction": 17
+  }
+ },
+ "fixable": {
+  "polybench": 7,
+  "xsbench": 1,
+  "comd": 8
+ },
+ "hint_outcome": {
+  "polybench": {
+   "fixed": 7,
+   "not-fixed": 0,
+   "unverified": 0,
+   "does-not-compile": 0
+  },
+  "xsbench": {
+   "fixed": 1,
+   "not-fixed": 0,
+   "unverified": 0,
+   "does-not-compile": 0
+  },
+  "comd": {
+   "fixed": 8,
+   "not-fixed": 0,
+   "unverified": 0,
+   "does-not-compile": 0
+  }
+ }
+}

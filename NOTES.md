@@ -4648,3 +4648,106 @@ init_array-only changes; a resumed timing run had no seq reference (correct runs
 geomeans now over one common kernel set (timing.py and the notebook); strided=off row on m4
 dropped; partial-suite runs write coverage-<suites>.*; gpu_run skips the IEEE builds when
 --variants excludes them and rejects --extra gated/naive.
+
+## 2026-12-05 — Phase 3.3: hoisting over run-time-checked arrays; Phase 3 items 4–6
+
+**Decision (user, 2026-12-05): fix hoisting rather than list it as a limitation.** Before, a
+`target data` region needed every pair of its arrays proven apart statically, and a loop whose
+safety rests on a run-time overlap check was never a candidate. PolyBench's pointer parameters
+are apart only at run time (main passes malloc'd arrays), so hoisting never fired gated on the T4
+(NOTES 2026-12-03).
+
+- **`-hoist-checks`** (default on; needs `-gpu-alias-checks`): such loops are candidates (not
+  when their guard calls the bound inspectors); a pair of the region's bases not proven apart
+  gets a test that their *hulls* are apart (bytes, like RegionPlan::SectionApart), joined to the
+  region condition C. C already holds every loop's map guard, so each base's accesses lie in its
+  hull: C implies the loops' own overlap checks. In such a region each GPU loop is written
+  `{ if (C) { GPU loop } else [if (guard)] { CPU pragma / original } }` (OmpRewriter's existing
+  branch): when C is false nothing is mapped, `target update`s are no-ops, every loop runs its
+  host version on host data. A loop whose text can't be copied (label, macro ends, `#` line;
+  `branchCopyBlocker`, now shared with the rewriter) refuses the region, since the rewriter's
+  fallback would put a host loop on resident data.
+- **`-hoist-macros`** (default on): the second blocker was a macro bound (`_PB_TSTEPS`) in a
+  loop around the GPU loops, which Hoisting refused to write into C. A range that is whole macro
+  expansions is written as spelled (single line; names inside still checked), as cost guards
+  already do.
+- Both off = byte-identical to f9d453c (340 runs: tests, benchmarks, 30 PolyBench kernels x
+  t4/m4/built-in x gated/naive). Fixtures that pin the old near-misses (hoist.c, ranges.c,
+  branch.c, branch.test) now run with `-hoist-checks=off`; new `tests/hoistchecks.c` +
+  `eval/runtime/hoistchecks_main.c` (apart, identical, one element over, half, adjacent; 2-D
+  rows; host code between loops; macro bound; label refusal; read-only pairs), in CI (CPU,
+  offload naive and gated with a fast GPU).
+- Effect (static, `eval/ablation/coverage.py`): gated T4 PolyBench target data regions 0 -> 19
+  in 14 kernels (2mm 3mm deriche doitgen fdtd-2d gemm gemver gramschmidt heat-3d jacobi-1d
+  jacobi-2d mvt syr2k syrk; jacobi-1d/2d around the whole time loop); GPU loops 39 -> 45; 33
+  loops change target or guard. `hoist-checks=off` reproduces `hoist=off` exactly on gated T4.
+  Not measured on the GPU yet: `ablation_t4.ipynb` gains `hoist-checks-off` and `hoist-off`.
+- Checks: lit 48/48; Docker host offload, every runtime fixture naive, gated and gated with a
+  fast GPU (63 runs) clean; fuzzer 15 files clean; check_hints clean. PolyBench MINI on the host
+  device (T4 model and a fast-GPU model, gated + naive, 180 rows): all ran, exact except atax,
+  mvt and gemver at 2-4e-16, which f9d453c's rewrites show too (also gated ones with no region):
+  pre-existing floating point of the OpenMP build on aarch64, not this change.
+- **Adversarial review (separate agent, host offload in Docker): 4 bugs, all fixed.**
+  1. Wrong output: a loop with its own section test for a read-only `restrict` pair (p, q) sat
+     in a region where p is written elsewhere, so the region called the pair apart, needed no
+     test, and the loop kept its own branch: with `q == p` (legal) it ran on the host while the
+     region held o on the device (stale o, MISMATCH naive and gated). 2. Abort: the same pair in
+     a region made checked by another pair: the loop's branch test became C, which had no test
+     for (p, q), so p's hull and q's hull were mapped overlapping (illegal mapping). Fix for both:
+     a loop that checks a pair itself has every pair of its bases that only restrict or nothing
+     keeps apart tested on the hulls; a loop with a check none of whose pairs qualifies refuses
+     the region. 3. `-hoist-macros`: a bound macro redefined (or defined) inside the region meant
+     something else at the region's start (MISMATCH; or an undeclared name). Macro text in C now
+     refuses a region that contains a preprocessor line. 4. Compile error: when the rewriter
+     drops a region (a location inside a macro), the loops' branch tests named the region's
+     `p05_lo`/`p05_len` constants; pair tests now use the hull ends as written.
+  All four are cases 8-11 of `tests/hoistchecks.c` and its driver (CI). After the fix: both
+  flags off byte-identical to f9d453c (345 runs), lit 48/48, every repro OK naive and gated on
+  host offload, coverage tables unchanged (no PolyBench region relied on the bugs).
+  Eval scripts from the same review: `run_all.sh --timing` moves the resuming PolyBench timing
+  CSVs aside (they skipped every row present), adds the gated strided check; `accuracy.py` takes
+  every T4 strategy from one session (ablation-t4.csv once run, which now has its own `naive`
+  set; until then run 6, labelled as before this fix) instead of judging the ablation run's
+  builtin against run 6's best; RESULTS/notebook text no longer calls run 6 current.
+  Known, not fixed: C is evaluated at every loop's branch each step (not priced; small).
+
+**Rejection breakdown (Phase 3 item 4, `eval/rejection/`).** `breakdown.py` takes every loop P05
+doesn't prove SAFE on the coverage inputs (PolyBench kernel_* functions, XSBench, CoMD
+-whole-program), its categories, one primary category (the first in a fixed priority order:
+loop shape and calls before accesses before dependences), and applies each fixable loop's own
+hints to copies of the inputs (multi-file for CoMD) and reruns. `plot.py` draws
+`results/rejection.{svg,png}` (six category families).
+- PolyBench 76 of 155 rejected, all dependences (69) or FP reductions (7); XSBench 24 of 32
+  (non-affine/unnamed 9, dependences 7, calls 3); CoMD 80 of 114 (unnamed base / non-affine 36,
+  calls 22, FP reductions 8, dependences 7, overlap 6).
+- Every loop whose reasons all carry a fixing hint becomes SAFE with them: 7 + 1 + 8 = 16 of 16
+  (all `-fp-reductions` on the suites; `restrict` hints only reach loops with other reasons too).
+
+**Decision accuracy (Phase 3 item 5, `eval/decisions/accuracy.py`).** COMPOFF has no released
+artifact we could find, so the learned side is our own: a depth-2 decision tree (LOOCV over the
+30 kernels) on static features from P05's report plus the measured sequential time (a profile the
+analytic model doesn't get). Kernel level: right = within 10% of the faster pure strategy (seq or
+every SAFE loop parallel).
+
+| machine | analytic (calibrated) | analytic (built-in) | always parallel | learned (LOOCV) |
+|---|---|---|---|---|
+| M4 T4 | 28/30, regret 1.02, 1.92x | 29/30, 1.06, 1.85x | 25/30, 1.33, 1.48x | 28/30, 1.13, 1.73x |
+| M4 T10 | 28/30, 1.03, 2.24x | 28/30, 1.13, 2.03x | 25/30, 1.57, 1.47x | 28/30, 1.22, 1.88x |
+| T4 (run 6) | 17/30, 0.99, 1.42x | (ablation run pending) | 19/30, 1.97, 0.72x | 22/30, 1.62, 0.87x |
+
+On the T4 the learned tree is "right" more often but its misses are large (durbin 70x, it sends
+it parallel), so its geomean is below sequential; the analytic model's per-loop choices beat
+both pure strategies on several kernels (regret < 1) while missing 13 by more than 10%. Setup
+cost: calibration once per machine (minutes) vs both strategies of every training kernel
+measured per machine and input size.
+
+**Reproducibility (Phase 3 item 6).** `eval/run_all.sh` (build, lit, runtime checks, hints,
+fuzzer, coverage, rejection, decisions, notebooks, collect; `--timing` adds the CPU timing runs)
+and `eval/report.py`, which builds `eval/RESULTS.md` from the committed CSVs only. GPU runs stay
+notebooks (header of run_all.sh says where each result comes from).
+
+**Related work:** bibliographic `[verify]`s resolved against publisher/author records
+(COMPOFF IPDPSW 2022 pp. 391–400 with six authors; OpenMP Advisor IWOMP 2023; data-reuse tool
+IWOMP 2020; Cetus authors; Par4All = Amini et al. IMPACT 2011; DiscoPoP TfHPC 2014; OMPGPT
+Euro-Par 2024; Polly-ACC removed from LLVM in March 2023, D142580). Claims about what a tool does
+stay `[verify]` until its paper is read.

@@ -1,0 +1,421 @@
+machine,threads,kernel,maker,time_s,best_s,regret,right
+m4,4,2mm,analytic (calibrated),0.344524,0.365387,0.943,1
+m4,4,3mm,analytic (calibrated),0.545696,0.560623,0.973,1
+m4,4,adi,analytic (calibrated),1.382270,1.381233,1.001,1
+m4,4,atax,analytic (calibrated),0.002760,0.002703,1.021,1
+m4,4,bicg,analytic (calibrated),0.005521,0.005552,0.994,1
+m4,4,cholesky,analytic (calibrated),1.012625,1.012472,1.000,1
+m4,4,correlation,analytic (calibrated),0.327685,0.341149,0.961,1
+m4,4,covariance,analytic (calibrated),0.331306,0.326781,1.014,1
+m4,4,deriche,analytic (calibrated),0.029507,0.029408,1.003,1
+m4,4,doitgen,analytic (calibrated),0.297562,0.300997,0.989,1
+m4,4,durbin,analytic (calibrated),0.001471,0.001422,1.034,1
+m4,4,fdtd-2d,analytic (calibrated),0.322962,0.337084,0.958,1
+m4,4,floyd-warshall,analytic (calibrated),6.439045,6.426916,1.002,1
+m4,4,gemm,analytic (calibrated),0.059010,0.060287,0.979,1
+m4,4,gemver,analytic (calibrated),0.002348,0.002346,1.001,1
+m4,4,gesummv,analytic (calibrated),0.001035,0.001028,1.007,1
+m4,4,gramschmidt,analytic (calibrated),0.408327,0.437038,0.934,1
+m4,4,heat-3d,analytic (calibrated),0.242409,0.240157,1.009,1
+m4,4,jacobi-1d,analytic (calibrated),0.000215,0.000205,1.049,1
+m4,4,jacobi-2d,analytic (calibrated),0.172826,0.170020,1.017,1
+m4,4,lu,analytic (calibrated),1.650711,1.497064,1.103,0
+m4,4,ludcmp,analytic (calibrated),1.341079,1.311027,1.023,1
+m4,4,mvt,analytic (calibrated),0.001691,0.001690,1.001,1
+m4,4,nussinov,analytic (calibrated),1.010367,1.009250,1.001,1
+m4,4,seidel-2d,analytic (calibrated),10.654052,10.641925,1.001,1
+m4,4,symm,analytic (calibrated),0.227674,0.217545,1.047,1
+m4,4,syr2k,analytic (calibrated),0.340752,0.360205,0.946,1
+m4,4,syrk,analytic (calibrated),0.085996,0.086094,0.999,1
+m4,4,trisolv,analytic (calibrated),0.001840,0.001707,1.078,1
+m4,4,trmm,analytic (calibrated),0.226517,0.128139,1.768,0
+m4,4,2mm,analytic (built-in model),0.379597,0.365387,1.039,1
+m4,4,3mm,analytic (built-in model),0.570638,0.560623,1.018,1
+m4,4,adi,analytic (built-in model),1.383810,1.381233,1.002,1
+m4,4,atax,analytic (built-in model),0.014905,0.002703,5.514,0
+m4,4,bicg,analytic (built-in model),0.005513,0.005552,0.993,1
+m4,4,cholesky,analytic (built-in model),1.012597,1.012472,1.000,1
+m4,4,correlation,analytic (built-in model),0.338777,0.341149,0.993,1
+m4,4,covariance,analytic (built-in model),0.336024,0.326781,1.028,1
+m4,4,deriche,analytic (built-in model),0.029526,0.029408,1.004,1
+m4,4,doitgen,analytic (built-in model),0.271417,0.300997,0.902,1
+m4,4,durbin,analytic (built-in model),0.001431,0.001422,1.006,1
+m4,4,fdtd-2d,analytic (built-in model),0.326954,0.337084,0.970,1
+m4,4,floyd-warshall,analytic (built-in model),6.441825,6.426916,1.002,1
+m4,4,gemm,analytic (built-in model),0.057697,0.060287,0.957,1
+m4,4,gemver,analytic (built-in model),0.002369,0.002346,1.010,1
+m4,4,gesummv,analytic (built-in model),0.001021,0.001028,0.993,1
+m4,4,gramschmidt,analytic (built-in model),0.445820,0.437038,1.020,1
+m4,4,heat-3d,analytic (built-in model),0.248211,0.240157,1.034,1
+m4,4,jacobi-1d,analytic (built-in model),0.000212,0.000205,1.034,1
+m4,4,jacobi-2d,analytic (built-in model),0.171028,0.170020,1.006,1
+m4,4,lu,analytic (built-in model),1.430524,1.497064,0.956,1
+m4,4,ludcmp,analytic (built-in model),1.311969,1.311027,1.001,1
+m4,4,mvt,analytic (built-in model),0.001683,0.001690,0.996,1
+m4,4,nussinov,analytic (built-in model),1.005776,1.009250,0.997,1
+m4,4,seidel-2d,analytic (built-in model),10.651154,10.641925,1.001,1
+m4,4,symm,analytic (built-in model),0.221165,0.217545,1.017,1
+m4,4,syr2k,analytic (built-in model),0.360882,0.360205,1.002,1
+m4,4,syrk,analytic (built-in model),0.090614,0.086094,1.053,1
+m4,4,trisolv,analytic (built-in model),0.001808,0.001707,1.059,1
+m4,4,trmm,analytic (built-in model),0.130802,0.128139,1.021,1
+m4,4,2mm,always sequential,1.335786,0.365387,3.656,0
+m4,4,3mm,always sequential,2.088655,0.560623,3.726,0
+m4,4,adi,always sequential,5.291952,1.381233,3.831,0
+m4,4,atax,always sequential,0.002703,0.002703,1.000,1
+m4,4,bicg,always sequential,0.005552,0.005552,1.000,1
+m4,4,cholesky,always sequential,1.012472,1.012472,1.000,1
+m4,4,correlation,always sequential,0.863198,0.341149,2.530,0
+m4,4,covariance,always sequential,0.863372,0.326781,2.642,0
+m4,4,deriche,always sequential,0.085085,0.029408,2.893,0
+m4,4,doitgen,always sequential,0.300997,0.300997,1.000,1
+m4,4,durbin,always sequential,0.001422,0.001422,1.000,1
+m4,4,fdtd-2d,always sequential,0.450935,0.337084,1.338,0
+m4,4,floyd-warshall,always sequential,6.426916,6.426916,1.000,1
+m4,4,gemm,always sequential,0.169734,0.060287,2.815,0
+m4,4,gemver,always sequential,0.007041,0.002346,3.001,0
+m4,4,gesummv,always sequential,0.003633,0.001028,3.534,0
+m4,4,gramschmidt,always sequential,1.352052,0.437038,3.094,0
+m4,4,heat-3d,always sequential,0.709464,0.240157,2.954,0
+m4,4,jacobi-1d,always sequential,0.000205,0.000205,1.000,1
+m4,4,jacobi-2d,always sequential,0.541065,0.170020,3.182,0
+m4,4,lu,always sequential,2.105258,1.497064,1.406,0
+m4,4,ludcmp,always sequential,2.033363,1.311027,1.551,0
+m4,4,mvt,always sequential,0.005671,0.001690,3.356,0
+m4,4,nussinov,always sequential,1.009250,1.009250,1.000,1
+m4,4,seidel-2d,always sequential,10.652794,10.641925,1.001,1
+m4,4,symm,always sequential,0.700511,0.217545,3.220,0
+m4,4,syr2k,always sequential,0.734756,0.360205,2.040,0
+m4,4,syrk,always sequential,0.268343,0.086094,3.117,0
+m4,4,trisolv,always sequential,0.001707,0.001707,1.000,1
+m4,4,trmm,always sequential,0.448498,0.128139,3.500,0
+m4,4,2mm,always parallel,0.365387,0.365387,1.000,1
+m4,4,3mm,always parallel,0.560623,0.560623,1.000,1
+m4,4,adi,always parallel,1.381233,1.381233,1.000,1
+m4,4,atax,always parallel,0.014283,0.002703,5.284,0
+m4,4,bicg,always parallel,0.006712,0.005552,1.209,0
+m4,4,cholesky,always parallel,1.013098,1.012472,1.001,1
+m4,4,correlation,always parallel,0.341149,0.341149,1.000,1
+m4,4,covariance,always parallel,0.326781,0.326781,1.000,1
+m4,4,deriche,always parallel,0.029408,0.029408,1.000,1
+m4,4,doitgen,always parallel,0.446320,0.300997,1.483,0
+m4,4,durbin,always parallel,0.025795,0.001422,18.140,0
+m4,4,fdtd-2d,always parallel,0.337084,0.337084,1.000,1
+m4,4,floyd-warshall,always parallel,6.439266,6.426916,1.002,1
+m4,4,gemm,always parallel,0.060287,0.060287,1.000,1
+m4,4,gemver,always parallel,0.002346,0.002346,1.000,1
+m4,4,gesummv,always parallel,0.001028,0.001028,1.000,1
+m4,4,gramschmidt,always parallel,0.437038,0.437038,1.000,1
+m4,4,heat-3d,always parallel,0.240157,0.240157,1.000,1
+m4,4,jacobi-1d,always parallel,0.005732,0.000205,27.961,0
+m4,4,jacobi-2d,always parallel,0.170020,0.170020,1.000,1
+m4,4,lu,always parallel,1.497064,1.497064,1.000,1
+m4,4,ludcmp,always parallel,1.311027,1.311027,1.000,1
+m4,4,mvt,always parallel,0.001690,0.001690,1.000,1
+m4,4,nussinov,always parallel,1.014671,1.009250,1.005,1
+m4,4,seidel-2d,always parallel,10.641925,10.641925,1.000,1
+m4,4,symm,always parallel,0.217545,0.217545,1.000,1
+m4,4,syr2k,always parallel,0.360205,0.360205,1.000,1
+m4,4,syrk,always parallel,0.086094,0.086094,1.000,1
+m4,4,trisolv,always parallel,0.001869,0.001707,1.095,1
+m4,4,trmm,always parallel,0.128139,0.128139,1.000,1
+m4,4,2mm,"learned, LOOCV (ours)",0.365387,0.365387,1.000,1
+m4,4,3mm,"learned, LOOCV (ours)",0.560623,0.560623,1.000,1
+m4,4,adi,"learned, LOOCV (ours)",1.381233,1.381233,1.000,1
+m4,4,atax,"learned, LOOCV (ours)",0.002703,0.002703,1.000,1
+m4,4,bicg,"learned, LOOCV (ours)",0.005552,0.005552,1.000,1
+m4,4,cholesky,"learned, LOOCV (ours)",1.012472,1.012472,1.000,1
+m4,4,correlation,"learned, LOOCV (ours)",0.341149,0.341149,1.000,1
+m4,4,covariance,"learned, LOOCV (ours)",0.326781,0.326781,1.000,1
+m4,4,deriche,"learned, LOOCV (ours)",0.029408,0.029408,1.000,1
+m4,4,doitgen,"learned, LOOCV (ours)",0.446320,0.300997,1.483,0
+m4,4,durbin,"learned, LOOCV (ours)",0.001422,0.001422,1.000,1
+m4,4,fdtd-2d,"learned, LOOCV (ours)",0.337084,0.337084,1.000,1
+m4,4,floyd-warshall,"learned, LOOCV (ours)",6.426916,6.426916,1.000,1
+m4,4,gemm,"learned, LOOCV (ours)",0.060287,0.060287,1.000,1
+m4,4,gemver,"learned, LOOCV (ours)",0.002346,0.002346,1.000,1
+m4,4,gesummv,"learned, LOOCV (ours)",0.001028,0.001028,1.000,1
+m4,4,gramschmidt,"learned, LOOCV (ours)",0.437038,0.437038,1.000,1
+m4,4,heat-3d,"learned, LOOCV (ours)",0.240157,0.240157,1.000,1
+m4,4,jacobi-1d,"learned, LOOCV (ours)",0.005732,0.000205,27.961,0
+m4,4,jacobi-2d,"learned, LOOCV (ours)",0.170020,0.170020,1.000,1
+m4,4,lu,"learned, LOOCV (ours)",1.497064,1.497064,1.000,1
+m4,4,ludcmp,"learned, LOOCV (ours)",1.311027,1.311027,1.000,1
+m4,4,mvt,"learned, LOOCV (ours)",0.001690,0.001690,1.000,1
+m4,4,nussinov,"learned, LOOCV (ours)",1.009250,1.009250,1.000,1
+m4,4,seidel-2d,"learned, LOOCV (ours)",10.652794,10.641925,1.001,1
+m4,4,symm,"learned, LOOCV (ours)",0.217545,0.217545,1.000,1
+m4,4,syr2k,"learned, LOOCV (ours)",0.360205,0.360205,1.000,1
+m4,4,syrk,"learned, LOOCV (ours)",0.086094,0.086094,1.000,1
+m4,4,trisolv,"learned, LOOCV (ours)",0.001707,0.001707,1.000,1
+m4,4,trmm,"learned, LOOCV (ours)",0.128139,0.128139,1.000,1
+m4,10,2mm,analytic (calibrated),0.215538,0.228295,0.944,1
+m4,10,3mm,analytic (calibrated),0.339323,0.347022,0.978,1
+m4,10,adi,analytic (calibrated),0.831060,0.828057,1.004,1
+m4,10,atax,analytic (calibrated),0.002899,0.002703,1.073,1
+m4,10,bicg,analytic (calibrated),0.005540,0.005552,0.998,1
+m4,10,cholesky,analytic (calibrated),1.012814,1.012472,1.000,1
+m4,10,correlation,analytic (calibrated),0.261231,0.258028,1.012,1
+m4,10,covariance,analytic (calibrated),0.266316,0.264047,1.009,1
+m4,10,deriche,analytic (calibrated),0.023792,0.023890,0.996,1
+m4,10,doitgen,analytic (calibrated),0.319307,0.300997,1.061,1
+m4,10,durbin,analytic (calibrated),0.001467,0.001422,1.032,1
+m4,10,fdtd-2d,analytic (calibrated),0.270353,0.281029,0.962,1
+m4,10,floyd-warshall,analytic (calibrated),6.438820,6.426916,1.002,1
+m4,10,gemm,analytic (calibrated),0.031475,0.032290,0.975,1
+m4,10,gemver,analytic (calibrated),0.001851,0.001895,0.977,1
+m4,10,gesummv,analytic (calibrated),0.000811,0.000750,1.081,1
+m4,10,gramschmidt,analytic (calibrated),0.382639,0.410729,0.932,1
+m4,10,heat-3d,analytic (calibrated),0.251443,0.251859,0.998,1
+m4,10,jacobi-1d,analytic (calibrated),0.000216,0.000205,1.054,1
+m4,10,jacobi-2d,analytic (calibrated),0.177395,0.178043,0.996,1
+m4,10,lu,analytic (calibrated),1.561737,1.517470,1.029,1
+m4,10,ludcmp,analytic (calibrated),1.351464,1.322665,1.022,1
+m4,10,mvt,analytic (calibrated),0.001342,0.001362,0.985,1
+m4,10,nussinov,analytic (calibrated),1.001945,1.009250,0.993,1
+m4,10,seidel-2d,analytic (calibrated),10.656290,10.652794,1.000,1
+m4,10,symm,analytic (calibrated),0.239661,0.216837,1.105,0
+m4,10,syr2k,analytic (calibrated),0.199986,0.201499,0.992,1
+m4,10,syrk,analytic (calibrated),0.047723,0.046497,1.026,1
+m4,10,trisolv,analytic (calibrated),0.001875,0.001707,1.098,1
+m4,10,trmm,analytic (calibrated),0.230995,0.146499,1.577,0
+m4,10,2mm,analytic (built-in model),0.225273,0.228295,0.987,1
+m4,10,3mm,analytic (built-in model),0.351667,0.347022,1.013,1
+m4,10,adi,analytic (built-in model),0.829719,0.828057,1.002,1
+m4,10,atax,analytic (built-in model),0.049294,0.002703,18.237,0
+m4,10,bicg,analytic (built-in model),0.005534,0.005552,0.997,1
+m4,10,cholesky,analytic (built-in model),1.012886,1.012472,1.000,1
+m4,10,correlation,analytic (built-in model),0.260666,0.258028,1.010,1
+m4,10,covariance,analytic (built-in model),0.273519,0.264047,1.036,1
+m4,10,deriche,analytic (built-in model),0.023823,0.023890,0.997,1
+m4,10,doitgen,analytic (built-in model),0.636267,0.300997,2.114,0
+m4,10,durbin,analytic (built-in model),0.001473,0.001422,1.036,1
+m4,10,fdtd-2d,analytic (built-in model),0.274430,0.281029,0.977,1
+m4,10,floyd-warshall,analytic (built-in model),6.439123,6.426916,1.002,1
+m4,10,gemm,analytic (built-in model),0.034140,0.032290,1.057,1
+m4,10,gemver,analytic (built-in model),0.001827,0.001895,0.964,1
+m4,10,gesummv,analytic (built-in model),0.000758,0.000750,1.011,1
+m4,10,gramschmidt,analytic (built-in model),0.412765,0.410729,1.005,1
+m4,10,heat-3d,analytic (built-in model),0.251608,0.251859,0.999,1
+m4,10,jacobi-1d,analytic (built-in model),0.000214,0.000205,1.044,1
+m4,10,jacobi-2d,analytic (built-in model),0.177647,0.178043,0.998,1
+m4,10,lu,analytic (built-in model),1.515104,1.517470,0.998,1
+m4,10,ludcmp,analytic (built-in model),1.324012,1.322665,1.001,1
+m4,10,mvt,analytic (built-in model),0.001354,0.001362,0.994,1
+m4,10,nussinov,analytic (built-in model),1.008148,1.009250,0.999,1
+m4,10,seidel-2d,analytic (built-in model),10.645414,10.652794,0.999,1
+m4,10,symm,analytic (built-in model),0.216780,0.216837,1.000,1
+m4,10,syr2k,analytic (built-in model),0.194874,0.201499,0.967,1
+m4,10,syrk,analytic (built-in model),0.045661,0.046497,0.982,1
+m4,10,trisolv,analytic (built-in model),0.001867,0.001707,1.094,1
+m4,10,trmm,analytic (built-in model),0.143727,0.146499,0.981,1
+m4,10,2mm,always sequential,1.335786,0.228295,5.851,0
+m4,10,3mm,always sequential,2.088655,0.347022,6.019,0
+m4,10,adi,always sequential,5.291952,0.828057,6.391,0
+m4,10,atax,always sequential,0.002703,0.002703,1.000,1
+m4,10,bicg,always sequential,0.005552,0.005552,1.000,1
+m4,10,cholesky,always sequential,1.012472,1.012472,1.000,1
+m4,10,correlation,always sequential,0.863198,0.258028,3.345,0
+m4,10,covariance,always sequential,0.863372,0.264047,3.270,0
+m4,10,deriche,always sequential,0.085085,0.023890,3.562,0
+m4,10,doitgen,always sequential,0.300997,0.300997,1.000,1
+m4,10,durbin,always sequential,0.001422,0.001422,1.000,1
+m4,10,fdtd-2d,always sequential,0.450935,0.281029,1.605,0
+m4,10,floyd-warshall,always sequential,6.426916,6.426916,1.000,1
+m4,10,gemm,always sequential,0.169734,0.032290,5.257,0
+m4,10,gemver,always sequential,0.007041,0.001895,3.716,0
+m4,10,gesummv,always sequential,0.003633,0.000750,4.844,0
+m4,10,gramschmidt,always sequential,1.352052,0.410729,3.292,0
+m4,10,heat-3d,always sequential,0.709464,0.251859,2.817,0
+m4,10,jacobi-1d,always sequential,0.000205,0.000205,1.000,1
+m4,10,jacobi-2d,always sequential,0.541065,0.178043,3.039,0
+m4,10,lu,always sequential,2.105258,1.517470,1.387,0
+m4,10,ludcmp,always sequential,2.033363,1.322665,1.537,0
+m4,10,mvt,always sequential,0.005671,0.001362,4.164,0
+m4,10,nussinov,always sequential,1.009250,1.009250,1.000,1
+m4,10,seidel-2d,always sequential,10.652794,10.652794,1.000,1
+m4,10,symm,always sequential,0.700511,0.216837,3.231,0
+m4,10,syr2k,always sequential,0.734756,0.201499,3.646,0
+m4,10,syrk,always sequential,0.268343,0.046497,5.771,0
+m4,10,trisolv,always sequential,0.001707,0.001707,1.000,1
+m4,10,trmm,always sequential,0.448498,0.146499,3.061,0
+m4,10,2mm,always parallel,0.228295,0.228295,1.000,1
+m4,10,3mm,always parallel,0.347022,0.347022,1.000,1
+m4,10,adi,always parallel,0.828057,0.828057,1.000,1
+m4,10,atax,always parallel,0.046746,0.002703,17.294,0
+m4,10,bicg,always parallel,0.007000,0.005552,1.261,0
+m4,10,cholesky,always parallel,1.013259,1.012472,1.001,1
+m4,10,correlation,always parallel,0.258028,0.258028,1.000,1
+m4,10,covariance,always parallel,0.264047,0.264047,1.000,1
+m4,10,deriche,always parallel,0.023890,0.023890,1.000,1
+m4,10,doitgen,always parallel,1.204316,0.300997,4.001,0
+m4,10,durbin,always parallel,0.104361,0.001422,73.390,0
+m4,10,fdtd-2d,always parallel,0.281029,0.281029,1.000,1
+m4,10,floyd-warshall,always parallel,6.442934,6.426916,1.002,1
+m4,10,gemm,always parallel,0.032290,0.032290,1.000,1
+m4,10,gemver,always parallel,0.001895,0.001895,1.000,1
+m4,10,gesummv,always parallel,0.000750,0.000750,1.000,1
+m4,10,gramschmidt,always parallel,0.410729,0.410729,1.000,1
+m4,10,heat-3d,always parallel,0.251859,0.251859,1.000,1
+m4,10,jacobi-1d,always parallel,0.021249,0.000205,103.654,0
+m4,10,jacobi-2d,always parallel,0.178043,0.178043,1.000,1
+m4,10,lu,always parallel,1.517470,1.517470,1.000,1
+m4,10,ludcmp,always parallel,1.322665,1.322665,1.000,1
+m4,10,mvt,always parallel,0.001362,0.001362,1.000,1
+m4,10,nussinov,always parallel,1.012560,1.009250,1.003,1
+m4,10,seidel-2d,always parallel,10.661479,10.652794,1.001,1
+m4,10,symm,always parallel,0.216837,0.216837,1.000,1
+m4,10,syr2k,always parallel,0.201499,0.201499,1.000,1
+m4,10,syrk,always parallel,0.046497,0.046497,1.000,1
+m4,10,trisolv,always parallel,0.001873,0.001707,1.097,1
+m4,10,trmm,always parallel,0.146499,0.146499,1.000,1
+m4,10,2mm,"learned, LOOCV (ours)",0.228295,0.228295,1.000,1
+m4,10,3mm,"learned, LOOCV (ours)",0.347022,0.347022,1.000,1
+m4,10,adi,"learned, LOOCV (ours)",0.828057,0.828057,1.000,1
+m4,10,atax,"learned, LOOCV (ours)",0.002703,0.002703,1.000,1
+m4,10,bicg,"learned, LOOCV (ours)",0.005552,0.005552,1.000,1
+m4,10,cholesky,"learned, LOOCV (ours)",1.012472,1.012472,1.000,1
+m4,10,correlation,"learned, LOOCV (ours)",0.258028,0.258028,1.000,1
+m4,10,covariance,"learned, LOOCV (ours)",0.264047,0.264047,1.000,1
+m4,10,deriche,"learned, LOOCV (ours)",0.023890,0.023890,1.000,1
+m4,10,doitgen,"learned, LOOCV (ours)",1.204316,0.300997,4.001,0
+m4,10,durbin,"learned, LOOCV (ours)",0.001422,0.001422,1.000,1
+m4,10,fdtd-2d,"learned, LOOCV (ours)",0.281029,0.281029,1.000,1
+m4,10,floyd-warshall,"learned, LOOCV (ours)",6.426916,6.426916,1.000,1
+m4,10,gemm,"learned, LOOCV (ours)",0.032290,0.032290,1.000,1
+m4,10,gemver,"learned, LOOCV (ours)",0.001895,0.001895,1.000,1
+m4,10,gesummv,"learned, LOOCV (ours)",0.000750,0.000750,1.000,1
+m4,10,gramschmidt,"learned, LOOCV (ours)",0.410729,0.410729,1.000,1
+m4,10,heat-3d,"learned, LOOCV (ours)",0.251859,0.251859,1.000,1
+m4,10,jacobi-1d,"learned, LOOCV (ours)",0.021249,0.000205,103.654,0
+m4,10,jacobi-2d,"learned, LOOCV (ours)",0.178043,0.178043,1.000,1
+m4,10,lu,"learned, LOOCV (ours)",1.517470,1.517470,1.000,1
+m4,10,ludcmp,"learned, LOOCV (ours)",1.322665,1.322665,1.000,1
+m4,10,mvt,"learned, LOOCV (ours)",0.001362,0.001362,1.000,1
+m4,10,nussinov,"learned, LOOCV (ours)",1.009250,1.009250,1.000,1
+m4,10,seidel-2d,"learned, LOOCV (ours)",10.652794,10.652794,1.000,1
+m4,10,symm,"learned, LOOCV (ours)",0.216837,0.216837,1.000,1
+m4,10,syr2k,"learned, LOOCV (ours)",0.201499,0.201499,1.000,1
+m4,10,syrk,"learned, LOOCV (ours)",0.046497,0.046497,1.000,1
+m4,10,trisolv,"learned, LOOCV (ours)",0.001707,0.001707,1.000,1
+m4,10,trmm,"learned, LOOCV (ours)",0.146499,0.146499,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,2mm,analytic (calibrated),0.991495,0.865091,1.146,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,3mm,analytic (calibrated),1.418586,1.292010,1.098,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,adi,analytic (calibrated),10.674224,6.259851,1.705,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,atax,analytic (calibrated),0.007691,0.006435,1.195,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,bicg,analytic (calibrated),0.013156,0.011770,1.118,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,cholesky,analytic (calibrated),1.810443,1.769323,1.023,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,correlation,analytic (calibrated),8.072325,6.365012,1.268,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,covariance,analytic (calibrated),8.002906,6.352980,1.260,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,deriche,analytic (calibrated),0.185395,0.295101,0.628,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,doitgen,analytic (calibrated),0.664221,0.659886,1.007,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,durbin,analytic (calibrated),0.002052,0.001827,1.123,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,fdtd-2d,analytic (calibrated),0.715242,1.510063,0.474,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,floyd-warshall,analytic (calibrated),15.640203,15.531275,1.007,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemm,analytic (calibrated),0.162481,0.157074,1.034,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemver,analytic (calibrated),0.024158,0.031365,0.770,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gesummv,analytic (calibrated),0.001770,0.005093,0.348,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gramschmidt,analytic (calibrated),23.308876,18.608797,1.253,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,heat-3d,analytic (calibrated),0.875722,2.015927,0.434,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-1d,analytic (calibrated),0.000714,0.000547,1.305,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-2d,analytic (calibrated),0.620751,1.624132,0.382,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,lu,analytic (calibrated),9.317813,8.516383,1.094,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,ludcmp,analytic (calibrated),9.869775,9.120199,1.082,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,mvt,analytic (calibrated),0.021049,0.016751,1.257,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,nussinov,analytic (calibrated),10.072560,9.786379,1.029,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,seidel-2d,analytic (calibrated),24.344630,24.348964,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,symm,analytic (calibrated),5.716399,3.120383,1.832,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syr2k,analytic (calibrated),3.584482,5.213920,0.687,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syrk,analytic (calibrated),2.380320,1.354426,1.757,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trisolv,analytic (calibrated),0.003034,0.003200,0.948,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trmm,analytic (calibrated),6.216491,3.084749,2.015,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,2mm,always sequential,2.476689,0.865091,2.863,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,3mm,always sequential,4.515563,1.292010,3.495,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,adi,always sequential,12.218114,6.259851,1.952,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,atax,always sequential,0.006435,0.006435,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,bicg,always sequential,0.011770,0.011770,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,cholesky,always sequential,1.806082,1.769323,1.021,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,correlation,always sequential,10.924530,6.365012,1.716,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,covariance,always sequential,13.068932,6.352980,2.057,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,deriche,always sequential,0.403886,0.295101,1.369,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,doitgen,always sequential,0.659886,0.659886,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,durbin,always sequential,0.001827,0.001827,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,fdtd-2d,always sequential,1.510063,1.510063,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,floyd-warshall,always sequential,15.531275,15.531275,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemm,always sequential,0.486319,0.157074,3.096,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemver,always sequential,0.049075,0.031365,1.565,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gesummv,always sequential,0.005093,0.005093,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gramschmidt,always sequential,24.748609,18.608797,1.330,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,heat-3d,always sequential,2.015927,2.015927,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-1d,always sequential,0.000547,0.000547,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-2d,always sequential,1.624132,1.624132,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,lu,always sequential,8.516383,8.516383,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,ludcmp,always sequential,9.120199,9.120199,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,mvt,always sequential,0.045367,0.016751,2.708,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,nussinov,always sequential,10.232492,9.786379,1.046,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,seidel-2d,always sequential,24.348964,24.348964,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,symm,always sequential,5.939691,3.120383,1.904,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syr2k,always sequential,10.761721,5.213920,2.064,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syrk,always sequential,2.761948,1.354426,2.039,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trisolv,always sequential,0.003219,0.003200,1.006,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trmm,always sequential,6.396519,3.084749,2.074,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,2mm,always parallel,0.865091,0.865091,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,3mm,always parallel,1.292010,1.292010,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,adi,always parallel,6.259851,6.259851,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,atax,always parallel,0.076178,0.006435,11.838,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,bicg,always parallel,0.013350,0.011770,1.134,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,cholesky,always parallel,1.769323,1.769323,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,correlation,always parallel,6.365012,6.365012,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,covariance,always parallel,6.352980,6.352980,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,deriche,always parallel,0.295101,0.295101,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,doitgen,always parallel,5.334108,0.659886,8.083,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,durbin,always parallel,0.129449,0.001827,70.853,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,fdtd-2d,always parallel,10.022528,1.510063,6.637,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,floyd-warshall,always parallel,15.767979,15.531275,1.015,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemm,always parallel,0.157074,0.157074,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemver,always parallel,0.031365,0.031365,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gesummv,always parallel,0.007774,0.005093,1.526,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gramschmidt,always parallel,18.608797,18.608797,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,heat-3d,always parallel,17.327129,2.015927,8.595,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-1d,always parallel,0.027769,0.000547,50.766,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-2d,always parallel,8.015568,1.624132,4.935,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,lu,always parallel,17.580205,8.516383,2.064,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,ludcmp,always parallel,17.512550,9.120199,1.920,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,mvt,always parallel,0.016751,0.016751,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,nussinov,always parallel,9.786379,9.786379,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,seidel-2d,always parallel,24.379501,24.348964,1.001,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,symm,always parallel,3.120383,3.120383,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syr2k,always parallel,5.213920,5.213920,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syrk,always parallel,1.354426,1.354426,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trisolv,always parallel,0.003200,0.003200,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trmm,always parallel,3.084749,3.084749,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,2mm,"learned, LOOCV (ours)",0.865091,0.865091,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,3mm,"learned, LOOCV (ours)",1.292010,1.292010,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,adi,"learned, LOOCV (ours)",12.218114,6.259851,1.952,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,atax,"learned, LOOCV (ours)",0.006435,0.006435,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,bicg,"learned, LOOCV (ours)",0.011770,0.011770,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,cholesky,"learned, LOOCV (ours)",1.806082,1.769323,1.021,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,correlation,"learned, LOOCV (ours)",6.365012,6.365012,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,covariance,"learned, LOOCV (ours)",6.352980,6.352980,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,deriche,"learned, LOOCV (ours)",0.295101,0.295101,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,doitgen,"learned, LOOCV (ours)",5.334108,0.659886,8.083,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,durbin,"learned, LOOCV (ours)",0.129449,0.001827,70.853,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,fdtd-2d,"learned, LOOCV (ours)",1.510063,1.510063,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,floyd-warshall,"learned, LOOCV (ours)",15.767979,15.531275,1.015,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemm,"learned, LOOCV (ours)",0.157074,0.157074,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gemver,"learned, LOOCV (ours)",0.031365,0.031365,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gesummv,"learned, LOOCV (ours)",0.007774,0.005093,1.526,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,gramschmidt,"learned, LOOCV (ours)",18.608797,18.608797,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,heat-3d,"learned, LOOCV (ours)",2.015927,2.015927,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-1d,"learned, LOOCV (ours)",0.027769,0.000547,50.766,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,jacobi-2d,"learned, LOOCV (ours)",8.015568,1.624132,4.935,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,lu,"learned, LOOCV (ours)",17.580205,8.516383,2.064,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,ludcmp,"learned, LOOCV (ours)",17.512550,9.120199,1.920,0
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,mvt,"learned, LOOCV (ours)",0.016751,0.016751,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,nussinov,"learned, LOOCV (ours)",10.232492,9.786379,1.046,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,seidel-2d,"learned, LOOCV (ours)",24.379501,24.348964,1.001,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,symm,"learned, LOOCV (ours)",3.120383,3.120383,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syr2k,"learned, LOOCV (ours)",5.213920,5.213920,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,syrk,"learned, LOOCV (ours)",1.354426,1.354426,1.000,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trisolv,"learned, LOOCV (ours)",0.003219,0.003200,1.006,1
+"t4 (run 6, before the Phase 3.3 hoisting fix)",4,trmm,"learned, LOOCV (ours)",3.084749,3.084749,1.000,1

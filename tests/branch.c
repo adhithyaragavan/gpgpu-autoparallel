@@ -1,4 +1,4 @@
-// RUN: %p05 %s -- %cflags | FileCheck %s
+// RUN: %p05 -hoist-checks=off %s -- %cflags | FileCheck %s
 // CHECK: Analyzed 13 loop(s).
 // Phase 3.2 (-gpu-alias-checks): a GPU loop whose bases are only checked
 // apart at run time runs as `{ if (check) { <GPU loop> } else { <original

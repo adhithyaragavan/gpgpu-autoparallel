@@ -120,10 +120,13 @@ DECISIONS = [
     ("maps=bound", ["-maps=bound"], ("m4", "t4")),
     ("hoist=off", ["-hoist=off"], ("t4",)),
     ("gpu-alias-checks=off", ["-gpu-alias-checks=off"], ("t4",)),
-    # Hoisting needs the region's arrays statically apart (one region can't
-    # map two bases that may overlap); PolyBench's pointer parameters are
-    # apart only by run-time check, so under gated it never fires; naive
-    # offloads more loops and hoists some (durbin).
+    # Phase 3.3: before -hoist-checks, a region needed its arrays statically
+    # apart, which PolyBench's pointer parameters never are (main passes
+    # malloc'd arrays): hoisting never fired gated. -hoist-checks tests the
+    # hulls apart in the region's condition; -hoist-macros lets a macro
+    # bound (`_PB_TSTEPS`) into it (both off = the earlier behaviour).
+    ("hoist-checks=off", ["-hoist-checks=off"], ("t4",)),
+    ("hoist-macros=off", ["-hoist-macros=off"], ("t4",)),
     ("policy=naive,hoist=off", ["-policy", "naive", "-hoist=off"], ("t4",)),
 ]
 MACHINES = {"m4": M4, "t4": T4}

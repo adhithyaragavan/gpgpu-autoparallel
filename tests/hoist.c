@@ -1,4 +1,4 @@
-// RUN: %p05 -policy naive %s -- %cflags | FileCheck %s
+// RUN: %p05 -hoist-checks=off -policy naive %s -- %cflags | FileCheck %s
 // CHECK: Analyzed 53 loop(s).
 // Phase 2.2: keeping data on the device across GPU loops (Hoisting.h). Each
 // function is a region the tool should hoist into one `target data`, or a

@@ -21,27 +21,29 @@ rule,polybench,all rules off,,"Phase 1.6 core: affine tests, alias proofs",155,7
 rule,polybench,+fp-reductions,1.4,floating-point reductions allowed (opt-in),155,86,58,58,,,0,0,7,,,
 rule,polybench,alias=assume (unsound),1.6,Phase 1.6 baseline: named pointers assumed apart; rules on the alias analysis off too,155,79,53,53,,,0,0,0,,,
 decision-m4,polybench,default,,,155,79,53,53,,,,,,0,0,0
-decision-t4,polybench,default,,,155,79,53,54,,,,,,39,0,0
-decision-t4,polybench,policy=naive,,,155,79,53,53,,,,,,47,58,261
+decision-t4,polybench,default,,,155,79,53,54,,,,,,45,0,0
+decision-t4,polybench,policy=naive,,,155,79,53,53,,,,,,47,25,311
 decision-m4,polybench,policy=all-cpu,,,155,79,53,53,,,,,,0,53,128
-decision-t4,polybench,policy=all-cpu,,,155,79,53,53,,,,,,0,58,469
-decision-m4,polybench,machine=built-in,,,155,79,53,53,,,,,,39,53,469
-decision-t4,polybench,machine=built-in,,,155,79,53,53,,,,,,39,58,230
+decision-t4,polybench,policy=all-cpu,,,155,79,53,53,,,,,,0,58,552
+decision-m4,polybench,machine=built-in,,,155,79,53,53,,,,,,42,53,508
+decision-t4,polybench,machine=built-in,,,155,79,53,53,,,,,,42,29,294
 decision-m4,polybench,machine=builtin-cpu,,,155,79,53,53,,,,,,0,53,106
 decision-m4,polybench,symbolic-trips=off,,,155,79,53,53,,,,,,0,42,84
-decision-t4,polybench,symbolic-trips=off,,,155,79,53,55,,,,,,3,50,449
+decision-t4,polybench,symbolic-trips=off,,,155,79,53,55,,,,,,13,40,465
 decision-m4,polybench,fixed-sections=off,,,155,79,53,53,,,,,,0,3,6
-decision-t4,polybench,fixed-sections=off,,,155,79,53,54,,,,,,36,10,40
-decision-t4,polybench,strided=off,,,155,79,53,53,,,,,,37,26,124
+decision-t4,polybench,fixed-sections=off,,,155,79,53,54,,,,,,45,3,52
+decision-t4,polybench,strided=off,,,155,79,53,53,,,,,,41,19,190
 decision-m4,polybench,box-work=off,,,155,79,53,53,,,,,,0,0,0
-decision-t4,polybench,box-work=off,,,155,79,53,54,,,,,,39,0,0
+decision-t4,polybench,box-work=off,,,155,79,53,54,,,,,,45,0,0
 decision-m4,polybench,cpu-branches=off,,,155,79,53,53,,,,,,0,0,259
-decision-t4,polybench,cpu-branches=off,,,155,79,53,54,,,,,,39,0,183
+decision-t4,polybench,cpu-branches=off,,,155,79,53,54,,,,,,45,0,183
 decision-m4,polybench,maps=bound,,,155,79,53,53,,,,,,0,45,90
-decision-t4,polybench,maps=bound,,,155,79,53,53,,,,,,0,53,469
-decision-t4,polybench,hoist=off,,,155,79,53,54,,,,,,39,0,0
-decision-t4,polybench,gpu-alias-checks=off,,,155,79,53,47,,,,,,4,39,405
-decision-t4,polybench,"policy=naive,hoist=off",,,155,79,53,53,,,,,,47,0,3
+decision-t4,polybench,maps=bound,,,155,79,53,53,,,,,,0,55,556
+decision-t4,polybench,hoist=off,,,155,79,53,54,,,,,,39,33,147
+decision-t4,polybench,gpu-alias-checks=off,,,155,79,53,47,,,,,,4,44,498
+decision-t4,polybench,hoist-checks=off,,,155,79,53,54,,,,,,39,33,147
+decision-t4,polybench,hoist-macros=off,,,155,79,53,54,,,,,,40,8,86
+decision-t4,polybench,"policy=naive,hoist=off",,,155,79,53,53,,,,,,47,0,86
 rule,xsbench,default,,all rules on,32,8,8,5,4,4,0,0,0,,,
 rule,xsbench,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,32,4,4,1,0,0,4,4,0,,,
 rule,xsbench,value-bounds=off,2.5,"bounds of i%3, x&7, i/2, j*j",32,8,8,5,4,4,0,0,0,,,
@@ -84,6 +86,8 @@ decision-m4,xsbench,maps=bound,,,32,8,8,5,4,4,,,,0,3,6
 decision-t4,xsbench,maps=bound,,,32,8,8,5,4,4,,,,0,3,6
 decision-t4,xsbench,hoist=off,,,32,8,8,5,4,4,,,,0,0,0
 decision-t4,xsbench,gpu-alias-checks=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,hoist-checks=off,,,32,8,8,5,4,4,,,,0,0,0
+decision-t4,xsbench,hoist-macros=off,,,32,8,8,5,4,4,,,,0,0,0
 decision-t4,xsbench,"policy=naive,hoist=off",,,32,8,8,5,4,1,,,,3,0,0
 rule,comd,default,,all rules on,114,34,30,13,4,4,0,0,0,,,
 rule,comd,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,114,32,28,13,4,4,2,2,0,,,
@@ -127,6 +131,8 @@ decision-m4,comd,maps=bound,,,114,34,30,9,4,0,,,,0,6,12
 decision-t4,comd,maps=bound,,,114,34,30,13,4,4,,,,0,6,14
 decision-t4,comd,hoist=off,,,114,34,30,13,4,4,,,,0,0,0
 decision-t4,comd,gpu-alias-checks=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,hoist-checks=off,,,114,34,30,13,4,4,,,,0,0,0
+decision-t4,comd,hoist-macros=off,,,114,34,30,13,4,4,,,,0,0,0
 decision-t4,comd,"policy=naive,hoist=off",,,114,34,30,26,4,4,,,,10,0,0
 rule,comd+fp,default,,all rules on,114,43,34,16,7,7,0,0,0,,,
 rule,comd+fp,ipa=coarse,1.5,call-site summaries off: any callee write blocks the loop,114,40,32,16,6,6,3,3,0,,,
@@ -170,4 +176,6 @@ decision-m4,comd+fp,maps=bound,,,114,43,34,12,7,3,,,,0,9,19
 decision-t4,comd+fp,maps=bound,,,114,43,34,16,7,7,,,,0,9,21
 decision-t4,comd+fp,hoist=off,,,114,43,34,16,7,7,,,,0,0,0
 decision-t4,comd+fp,gpu-alias-checks=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,hoist-checks=off,,,114,43,34,16,7,7,,,,0,0,0
+decision-t4,comd+fp,hoist-macros=off,,,114,43,34,16,7,7,,,,0,0,0
 decision-t4,comd+fp,"policy=naive,hoist=off",,,114,43,34,30,7,7,,,,10,0,0

@@ -40,9 +40,11 @@ OUT = os.path.join(REPO, "eval", "colab", "polybench_t4.ipynb")
 DIAG_OUT = os.path.join(REPO, "eval", "colab", "fp_diag.ipynb")
 ABL_OUT = os.path.join(REPO, "eval", "colab", "ablation_t4.ipynb")
 # Phase 3.3: rewrite set -> flags in place of / besides -machine (None: no
-# -machine, the built-in model, GPU included). naive is not here: the sixth
-# T4 run measured it with the same (frozen) model.
+# -machine, the built-in model, GPU included). naive is here too, so one
+# session has every strategy eval/decisions/accuracy.py compares (the sixth
+# T4 run's naive predates the Phase 3.3 hoisting fix).
 ABLATIONS = {
+    "naive": ["-policy", "naive"],
     "builtin": None,
     "symbolic-off": ["-symbolic-trips=off"],
     "fixed-off": ["-fixed-sections=off"],
@@ -50,6 +52,10 @@ ABLATIONS = {
     "maps-bound": ["-maps=bound"],
     "branches-off": ["-cpu-branches=off"],
     "checks-off": ["-gpu-alias-checks=off"],
+    # Phase 3.3: regions over arrays checked apart at run time (and macro
+    # bounds): off = hoisting as before, which never fired gated.
+    "hoist-checks-off": ["-hoist-checks=off", "-hoist-macros=off"],
+    "hoist-off": ["-hoist=off"],
 }
 DIAG_KERNELS = ("ludcmp", "lu")
 FETCH = os.path.join(REPO, "eval", "llm_baseline", "fetch_polybench.sh")

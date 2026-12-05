@@ -42,6 +42,7 @@ jobs:
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/alias.c eval/runtime/alias_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/maps.c eval/runtime/maps_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/hoist.c eval/runtime/hoist_main.c
+          CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/hoistchecks.c eval/runtime/hoistchecks_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/amortize.c eval/runtime/amortize_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/bounds.c eval/runtime/bounds_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/fields.c eval/runtime/fields_main.c
@@ -67,6 +68,8 @@ jobs:
           POLICY=gated scripts/check_parallel.sh tests/dependence.c eval/runtime/dependence_main.c
           POLICY=gated scripts/check_parallel.sh tests/maps.c eval/runtime/maps_main.c
           POLICY=gated scripts/check_parallel.sh tests/hoist.c eval/runtime/hoist_main.c
+          scripts/check_parallel.sh tests/hoistchecks.c eval/runtime/hoistchecks_main.c
+          POLICY=gated P05_FLAGS="-gpu-throughput=1000000 -gpu-bandwidth=1000000 -pcie-bandwidth=1000 -kernel-launch-us=200" scripts/check_parallel.sh tests/hoistchecks.c eval/runtime/hoistchecks_main.c
           scripts/check_parallel.sh
           scripts/check_parallel.sh tests/scalars.c eval/runtime/scalars_main.c
           scripts/check_parallel.sh tests/summaries.c eval/runtime/summaries_main.c
