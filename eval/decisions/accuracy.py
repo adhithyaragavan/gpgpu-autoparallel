@@ -179,6 +179,7 @@ def main():
     # One session per machine: never judge one run against another's best.
     makers = [("analytic (calibrated)", ("p05", 4))]
     abl = os.path.join(REPO, "eval", "ablation", "results", "ablation-t4.csv")
+    # ablation-t4-1.csv (tool f9d453c) has no naive run: not a setup here.
     if os.path.exists(abl):
         t4 = times(abl, lambda v, n: 1 if v == "seq" else 4)
         makers.append(("analytic (built-in model)", ("p05-builtin", 4)))

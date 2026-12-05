@@ -54,11 +54,17 @@ def pb_t4(src):
     kernels = sorted({r["kernel"] for r in rows})
     variants = list(dict.fromkeys(r["variant"] for r in rows if r["variant"] != "seq"))
     out = ["| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels "
-           "| not exact | GPU launches > 0 |", "|---|---|---|---|---|---|---|"]
+           "| rewrite differs from p05 | not exact | GPU launches > 0 |",
+           "|---|---|---|---|---|---|---|---|"]
+    has_same = any(r["status"] == "same" for r in rows)
     for v in variants:
-        sp, inexact, launched = [], [], 0
+        sp, inexact, launched, changed = [], [], 0, 0
         for k in kernels:
             s, x = t.get((k, "seq")), t.get((k, v))
+            if x and x["status"] == "same":  # identical rewrite: p05's run
+                x = t.get((k, "p05"))
+            else:
+                changed += bool(x)
             if not s or not x or x["status"] != "ok" or not x["time_s"]:
                 continue
             sp.append(float(s["time_s"]) / float(x["time_s"]))
@@ -68,8 +74,8 @@ def pb_t4(src):
         if not sp:
             continue
         out.append(f"| {v} | {geo(sp):.2f}x | {sum(a >= 1.1 for a in sp)} | "
-                   f"{sum(a <= 0.9 for a in sp)} | {len(sp)} | {', '.join(inexact) or '-'} "
-                   f"| {launched} |")
+                   f"{sum(a <= 0.9 for a in sp)} | {len(sp)} | {changed if has_same and v != 'p05' else '-'} "
+                   f"| {', '.join(inexact) or '-'} | {launched} |")
     return "\n".join(out)
 
 
@@ -121,12 +127,20 @@ def main():
           "Correctness: exact hex-float dumps vs seq. GPU launches counts kernels with "
           "at least one; the -warm variants launch a warm-up kernel in every run.", "",
           pb_t4(t4), ""]
+    abl1 = p("ablation", "results", "ablation-t4-1.csv")
+    if os.path.exists(abl1):
+        S += ["### T4 ablations, run 1 (tool f9d453c: before the hoisting fix)", "",
+              f"Source: `{rel(abl1)}` (one Kaggle session, 2026-12-05). Each variant is "
+              "gated P05 with one flag changed, over all kernels: a kernel whose rewrite "
+              "is the same as p05's takes p05's run (`same` rows).", "",
+              pb_t4(abl1), ""]
     abl = p("ablation", "results", "ablation-t4.csv")
     if os.path.exists(abl):
-        S += ["### T4 ablations", "", f"Source: `{rel(abl)}`", "", pb_t4(abl), ""]
+        S += ["### T4 ablations (current tool, with naive and the hoisting switches)", "",
+              f"Source: `{rel(abl)}`", "", pb_t4(abl), ""]
     else:
-        S += ["T4 ablations: not run yet (`eval/colab/ablation_t4.ipynb`, its CSV goes to "
-              f"`{rel(abl)}`).", ""]
+        S += ["T4 ablations with the current tool: not run yet "
+              f"(`eval/colab/ablation_t4.ipynb`, its CSV goes to `{rel(abl)}`).", ""]
 
     S += ["## 3. Applications vs the expert OpenMP (Phase 3.2)", ""]
     for name, timecol, note in (

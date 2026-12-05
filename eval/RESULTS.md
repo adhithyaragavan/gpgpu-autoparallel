@@ -69,17 +69,32 @@ Gated P05 chooses, per loop, between its parallel pragma and running sequentiall
 
 Source: `eval/polybench/results/t4-large-6.csv` (run 6, model frozen; measured before the Phase 3.3 hoisting fix, whose GPU effect is in the T4 ablations below; earlier runs t4-large*.csv are the history in NOTES.md). Speedup over `seq` (nvc -O3, no OpenMP). Correctness: exact hex-float dumps vs seq. GPU launches counts kernels with at least one; the -warm variants launch a warm-up kernel in every run.
 
-| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | not exact | GPU launches > 0 |
-|---|---|---|---|---|---|---|
-| seq-mp | 0.98x | 1 | 4 | 30 | - | 0 |
-| p05 | 1.42x | 15 | 4 | 30 | ludcmp 2.42e-09 | 2 |
-| p05-naive | 0.72x | 14 | 11 | 30 | ludcmp 5.42e-09, symm 2.21e-16 | 29 |
-| p05-warm | 1.44x | 17 | 2 | 30 | ludcmp 2.42e-09 | 30 |
-| p05-naive-warm | 0.71x | 14 | 11 | 30 | ludcmp 5.42e-09, symm 2.21e-16 | 30 |
-| seq-ieee | 0.96x | 0 | 0 | 2 | - | 0 |
-| p05-ieee | 0.94x | 0 | 0 | 2 | - | 0 |
+| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | rewrite differs from p05 | not exact | GPU launches > 0 |
+|---|---|---|---|---|---|---|---|
+| seq-mp | 0.98x | 1 | 4 | 30 | - | - | 0 |
+| p05 | 1.42x | 15 | 4 | 30 | - | ludcmp 2.42e-09 | 2 |
+| p05-naive | 0.72x | 14 | 11 | 30 | - | ludcmp 5.42e-09, symm 2.21e-16 | 29 |
+| p05-warm | 1.44x | 17 | 2 | 30 | - | ludcmp 2.42e-09 | 30 |
+| p05-naive-warm | 0.71x | 14 | 11 | 30 | - | ludcmp 5.42e-09, symm 2.21e-16 | 30 |
+| seq-ieee | 0.96x | 0 | 0 | 2 | - | - | 0 |
+| p05-ieee | 0.94x | 0 | 0 | 2 | - | - | 0 |
 
-T4 ablations: not run yet (`eval/colab/ablation_t4.ipynb`, its CSV goes to `eval/ablation/results/ablation-t4.csv`).
+### T4 ablations, run 1 (tool f9d453c: before the hoisting fix)
+
+Source: `eval/ablation/results/ablation-t4-1.csv` (one Kaggle session, 2026-12-05). Each variant is gated P05 with one flag changed, over all kernels: a kernel whose rewrite is the same as p05's takes p05's run (`same` rows).
+
+| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | rewrite differs from p05 | not exact | GPU launches > 0 |
+|---|---|---|---|---|---|---|---|
+| p05 | 1.42x | 16 | 3 | 30 | - | ludcmp 2.42e-09 | 2 |
+| p05-builtin | 1.49x | 19 | 4 | 30 | 30 | ludcmp 2.42e-09 | 2 |
+| p05-symbolic-off | 1.26x | 13 | 6 | 30 | 28 | ludcmp 2.42e-09 | 0 |
+| p05-fixed-off | 1.40x | 16 | 4 | 30 | 7 | ludcmp 2.42e-09 | 2 |
+| p05-strided-off | 1.29x | 15 | 6 | 30 | 15 | ludcmp 2.42e-09 | 0 |
+| p05-maps-bound | 1.31x | 16 | 7 | 30 | 28 | ludcmp 2.42e-09 | 0 |
+| p05-branches-off | 1.34x | 16 | 4 | 30 | 13 | ludcmp 2.42e-09 | 2 |
+| p05-checks-off | 1.31x | 14 | 3 | 30 | 17 | ludcmp 2.42e-09 | 0 |
+
+T4 ablations with the current tool: not run yet (`eval/colab/ablation_t4.ipynb`, its CSV goes to `eval/ablation/results/ablation-t4.csv`).
 
 ## 3. Applications vs the expert OpenMP (Phase 3.2)
 

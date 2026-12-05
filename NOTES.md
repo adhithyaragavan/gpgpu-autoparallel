@@ -4751,3 +4751,34 @@ notebooks (header of run_all.sh says where each result comes from).
 IWOMP 2020; Cetus authors; Par4All = Amini et al. IMPACT 2011; DiscoPoP TfHPC 2014; OMPGPT
 Euro-Par 2024; Polly-ACC removed from LLVM in March 2023, D142580). Claims about what a tool does
 stay `[verify]` until its paper is read.
+
+## 2026-12-05 — Phase 3.3: first T4 ablation run (tool f9d453c)
+
+The user ran the f9d453c `ablation_t4.ipynb` on Kaggle (finished before 0628b65 was pushed, so
+no naive and no hoisting switches; gated p05 is the pre-fix tool, same decisions as run 6).
+Committed as `eval/ablation/results/ablation-t4-1.csv`; `ablation-t4.csv` stays the name for
+the current notebook's run. Session check: p05 and seq within 3% of run 6 (geomean ratios
+1.03, 1.03). Geomean over all 30 kernels (a kernel whose rewrite equals p05's takes p05's run):
+
+| variant | vs seq | kernels changed | where it moves |
+|---|---|---|---|
+| p05 (calibrated kaggle-t4.json) | 1.42x | - | |
+| builtin model | **1.49x** | 30 | adi 1.70x, doitgen 2.36x better; atax 0.72 |
+| symbolic-trips off | 1.26x | 28 | 2mm 0.23, 3mm 0.14 of default (off the GPU) |
+| strided off | 1.29x | 15 | 2mm 0.20, 3mm 0.15; adi 1.75, gramschmidt 1.51 better |
+| maps=bound | 1.31x | 28 | 2mm/3mm off the GPU; doitgen 2.06, adi 1.70 better |
+| gpu-alias-checks off | 1.31x | 17 | 2mm 0.40, 3mm 0.31 |
+| cpu-branches off | 1.34x | 13 | durbin 0.40, jacobi-1d 0.57 |
+| fixed-sections off | 1.40x | 7 | atax 0.74, doitgen 0.86 |
+
+- Every rule pays on the T4 (each off loses 0.02-0.16 of geomean), mostly by keeping 2mm/3mm
+  on the GPU.
+- **The built-in model beats the calibration on the T4** (on the M4 the calibration wins:
+  2.24x vs 2.03x at T10). The difference is adi and doitgen, the column-walk (strided) pricing
+  that the calibration adds and the built-in model doesn't have; strided off and maps=bound
+  gain on the same two kernels. Same limitation as NOTES 2026-12-01 (adi/gramschmidt
+  mispredicted); reported as is, not tuned against this run.
+- `report.py` geomeans now count every kernel (`same` rows at p05's time) with a "rewrite
+  differs" column; before, an ablation's geomean covered only its changed kernels (checks-off
+  read 1.54x).
+- `accuracy.py` doesn't use this run (no naive in the session).
