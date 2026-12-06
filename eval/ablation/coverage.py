@@ -128,6 +128,10 @@ DECISIONS = [
     ("hoist-checks=off", ["-hoist-checks=off"], ("t4",)),
     ("hoist-macros=off", ["-hoist-macros=off"], ("t4",)),
     ("policy=naive,hoist=off", ["-policy", "naive", "-hoist=off"], ("t4",)),
+    # Phase 3.3: GPU compute scaled by S / P below saturation (only with
+    # saturation_iterations in the machine file; static counts change only
+    # through guards, so expect "same" here: the T4 run measures it).
+    ("gpu-occupancy=off", ["-gpu-occupancy=off"], ("t4",)),
 ]
 MACHINES = {"m4": M4, "t4": T4}
 # Rows compared against another row than the default (same machine).

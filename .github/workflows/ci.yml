@@ -57,6 +57,8 @@ jobs:
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/iterlocals.c eval/runtime/iterlocals_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/offsets.c eval/runtime/offsets_main.c
           CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 P05_FLAGS=-whole-program scripts/check_parallel.sh tests/allocs.c eval/runtime/allocs_main.c
+          CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
+          CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" RUNS=20 POLICY=gated P05_FLAGS=-machine=tests/Inputs/occupancy.json scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
 
       - name: Runtime check of map() sections and data regions (target regions on the host device, separate memory)
         run: |
@@ -98,6 +100,8 @@ jobs:
           POLICY=gated scripts/check_parallel.sh tests/offsets.c eval/runtime/offsets_main.c
           P05_FLAGS=-whole-program scripts/check_parallel.sh tests/allocs.c eval/runtime/allocs_main.c
           POLICY=gated P05_FLAGS=-whole-program scripts/check_parallel.sh tests/allocs.c eval/runtime/allocs_main.c
+          P05_FLAGS=-machine=tests/Inputs/occupancy.json scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
+          POLICY=gated P05_FLAGS=-machine=tests/Inputs/occupancy.json scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
 
       - name: Address-logging fuzzer (no false SAFE; parallel output identical)
         run: CC="/usr/lib/llvm-$LLVM_VERSION/bin/clang" python3 eval/fuzz/fuzz.py --seed 1 --files 15 --keep build/fuzz

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <functional>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <map>
 
@@ -68,6 +69,25 @@ cl::opt<double>
 cl::opt<double> FlagGpuBandwidthGBs(
     "gpu-bandwidth", cl::desc("Device memory bandwidth, in GB/s"),
     cl::init(700.0), cl::cat(optionCategory()));
+
+cl::opt<double> FlagGpuSaturationIters(
+    "gpu-saturation-iterations",
+    cl::desc("Parallel iterations a kernel needs to reach the device's "
+             "throughput (0: not modelled; Phase 3.3)"),
+    cl::init(0.0), cl::cat(optionCategory()));
+
+// Phase 3.3: the ablation switch for the occupancy term. With it off, or
+// no saturation_iterations in the machine model, pricing is as before.
+enum class Occupancy { On, Off };
+cl::opt<Occupancy> FlagGpuOccupancy(
+    "gpu-occupancy",
+    cl::desc("A GPU loop handing out fewer parallel iterations than the "
+             "device needs runs at that fraction of its rate (Phase 3.3)"),
+    cl::values(clEnumValN(Occupancy::On, "on",
+                          "scale GPU compute by S / P below saturation (default)"),
+               clEnumValN(Occupancy::Off, "off",
+                          "every GPU loop fills the device (ablation baseline)")),
+    cl::init(Occupancy::On), cl::cat(optionCategory()));
 
 cl::opt<double>
     FlagCpuThroughputGFs("cpu-throughput",
@@ -373,7 +393,9 @@ std::vector<Field> gpuFields() {
            &FlagGpuThroughputGFs},
           {"bandwidth_gbs", &MachineModel::GpuBandwidthGBs, nullptr,
            &FlagGpuBandwidthGBs},
-          {"init_us", &MachineModel::GpuInitUs, nullptr, nullptr}};
+          {"init_us", &MachineModel::GpuInitUs, nullptr, nullptr},
+          {"saturation_iterations", &MachineModel::GpuSaturationIters, nullptr,
+           &FlagGpuSaturationIters, true}};
 }
 
 llvm::Error machineError(const llvm::Twine &Msg) {
@@ -535,6 +557,14 @@ llvm::Expected<MachineModel> machineModelFromFlags() {
       else
         M.*F.Dbl = static_cast<cl::opt<double> *>(F.Flag)->getValue();
     }
+  // Phase 3.3: S is a count of iterations: 0 (not modelled) or in
+  // [1, 2^40], from the file or the flag (a guard prints it).
+  if (M.GpuSaturationIters != 0.0 &&
+      !(M.GpuSaturationIters >= 1.0 && M.GpuSaturationIters <= 0x1p40))
+    return llvm::createStringError(
+        llvm::inconvertibleErrorCode(),
+        "gpu saturation_iterations / -gpu-saturation-iterations must be 0 "
+        "(not modelled) or between 1 and 2^40");
   return M;
 }
 
@@ -578,6 +608,7 @@ double ProfitabilityAnalyzer::breakEvenIntensity() const {
 }
 
 void ProfitabilityAnalyzer::setLoops(const std::vector<LoopInfo> &All) {
+  AllLoops = &All;
   for (const LoopInfo &L : All)
     LoopOf[L.Loop] = &L;
 }
@@ -724,6 +755,20 @@ std::string coefText(double C) {
   return S;
 }
 
+/// X rounded up to what coefText prints: an integer from 100 on, else 3
+/// significant digits (a coefficient counted against the GPU must not
+/// shrink in print).
+double ceilCoef(double X) {
+  if (!(X > 0.0) || !std::isfinite(X) || X >= 100.0)
+    return std::ceil(X);
+  const double Unit = std::pow(10.0, std::floor(std::log10(X)) - 2.0);
+  double C = std::ceil(X / Unit - 1e-9) * Unit;
+  // %.3g of C must not print below X (binary rounding of C).
+  while (std::strtod(coefText(C).c_str(), nullptr) < X)
+    C += Unit;
+  return C;
+}
+
 /// "(7 + 3 * (double)(nj) * (double)(nk))".
 std::string polyText(const WorkPoly &W) {
   std::string S;
@@ -780,6 +825,33 @@ double ProfitabilityAnalyzer::functionOps(const FunctionDecl *FD) {
 double ProfitabilityAnalyzer::inspectUsPerIter(const LoopSafety &Safety) const {
   return Safety.InspectBytesPerIter *
          usPerByte(Machine.DramBandwidthGBs * Machine.SingleCoreDramShare);
+}
+
+std::optional<ProfitabilityAnalyzer::ParFactor>
+ProfitabilityAnalyzer::parallelFactor(const LoopInfo &LI,
+                                      const LoopSafety &Safety,
+                                      const RegionPlan *Plan) const {
+  // The GPU pragma collapses only with a plan (analyzeLoop's V.Collapse2).
+  if (!Plan || !Safety.Collapse2)
+    return ParFactor{};
+  if (!AllLoops || LI.Children.size() != 1)
+    return std::nullopt;
+  const LoopInfo &Child = (*AllLoops)[LI.Children.front()];
+  if (Child.TripCount)
+    return *Child.TripCount > 0
+               ? std::optional<ParFactor>(
+                     ParFactor{static_cast<double>(*Child.TripCount), ""})
+               : std::nullopt;
+  // A run-time trip count, only where a guard may name it (as the work's
+  // inner trips: NoInnerTrips means the hoisted region can't).
+  if (NoInnerTrips)
+    return std::nullopt;
+  // (Text empty: a constant length, `j = i .. i + 3`, all in Scale.)
+  auto It = Plan->InnerTrips.find(Child.Loop);
+  if (It == Plan->InnerTrips.end() || !(It->second.Scale > 0.0) ||
+      (It->second.Text.empty() && It->second.Scale < 1.0))
+    return std::nullopt;
+  return ParFactor{It->second.Scale, It->second.Text};
 }
 
 ProfitabilityVerdict
@@ -1125,6 +1197,53 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
     return V;
   }
 
+  // Phase 3.3 (-gpu-occupancy): a kernel of P parallel iterations, P below
+  // the machine's saturation S, runs at P / S of the device's rate: GPU
+  // compute times S / P. P is the trip count (times the collapsed inner
+  // loop's); each branch below applies it where it is known.
+  const double Sat = FlagGpuOccupancy == Occupancy::On && Machine.HasGpu
+                         ? Machine.GpuSaturationIters
+                         : 0.0;
+  std::optional<ParFactor> Par;
+  if (Sat > 0.0)
+    Par = parallelFactor(LI, Safety, Plan);
+  // The outer loop's own count, when the trip count is symbolic: the
+  // model's n is the bound text, P counts iterations: (n - start + [<=]) /
+  // step, ascending loops with a constant start only (else not priced).
+  // Plain: start 0, step 1, `<`: P's outer factor is n itself.
+  bool OuterPlain = true;
+  double OStart = 0.0, OStep = 1.0;
+  if (Sat > 0.0 && Par && !V.TripCount) {
+    if (!LI.Start || !LI.Step || *LI.Step <= 0 ||
+        (LI.CmpOp != BO_LT && LI.CmpOp != BO_LE)) {
+      Par.reset();
+    } else {
+      OStart = static_cast<double>(*LI.Start) - (LI.CmpOp == BO_LE ? 1.0 : 0.0);
+      OStep = static_cast<double>(*LI.Step);
+      OuterPlain = OStart == 0.0 && OStep == 1.0;
+    }
+  }
+  const std::string SatText = fmtNum(std::ceil(Sat));
+  const std::string ParUnknown =
+      "occupancy: not priced: the parallel iteration count can't be written "
+      "here (a collapsed inner loop's, or a descending or non-constant-start "
+      "outer loop's), so the loop is priced as filling the device";
+  // "P" as text, from the outer count's text.
+  auto ParText = [&](const std::string &Outer) {
+    std::string T = Outer;
+    if (!OuterPlain) {
+      T = "(" + Outer + (OStart > 0.0   ? " - " + coefText(OStart)
+                         : OStart < 0.0 ? " + " + coefText(-OStart)
+                                        : std::string()) +
+          ")" + (OStep != 1.0 ? " / " + coefText(OStep) : "");
+    }
+    if (Par && Par->Const != 1.0)
+      T += " * " + coefText(Par->Const);
+    if (Par && !Par->Text.empty())
+      T += " * " + Par->Text;
+    return T;
+  };
+
   if (SymWork) {
     // --- Phase 3: work per iteration is a polynomial in run-time sizes -----
     //
@@ -1173,6 +1292,47 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
       if (K > 0.0 || T > 0.0)
         V.GuardExpr = N + " * (" + W + " - " + coefText(std::ceil(K)) +
                       ") >= " + std::to_string(T > 0.0 ? nextPow2(T) : 0);
+      // Phase 3.3: with P = n * m < S the GPU's compute is n * W * Fg * S/P
+      // = W * Fg * S/m, so it wins when
+      //   n * W * Fc - n * B * p - W * Fg * S/m >= Launch - Thread,
+      // i.e. (over Fc) n * (W - Kc) - Sr * W [/ m] >= Tc. At P >= S the
+      // old guard holds as it was; below, the capped one (which implies
+      // it, up to rounding): the guard is (P >= S || capped) && old.
+      if (Sat > 0.0 && !Par) {
+        V.Reasons.push_back(ParUnknown);
+      } else if (Sat > 0.0) {
+        const std::string P = ParText(N);
+        std::optional<double> PConst;
+        if (V.TripCount && Par->Text.empty())
+          PConst = static_cast<double>(*V.TripCount) * Par->Const;
+        if (PConst && *PConst >= Sat) {
+          V.Reasons.push_back("occupancy: " + fmtNum(*PConst) +
+                              " parallel iterations, at least the device's " +
+                              SatText + ": fills it");
+        } else {
+          // Rounded up: each term counts against the GPU.
+          const double Sr = Sat * Fg / Fc / (OuterPlain ? Par->Const : 1.0);
+          const double Kc = PerIterTransfer / Fc;
+          const double Tc = (LaunchFixedUs - ThreadFixedUs) / Fc;
+          const std::string Capped =
+              N + " * (" + W + " - " + coefText(std::ceil(Kc)) + ") - " +
+              coefText(ceilCoef(Sr)) +
+              " * " + W +
+              (!OuterPlain ? " * " + N + " / (" + P + ")"
+               : Par->Text.empty() ? std::string()
+                                   : " / " + Par->Text) +
+              " >= " + std::to_string(Tc > 0.0 ? nextPow2(Tc) : 0);
+          const std::string Below =
+              PConst ? Capped
+                     : "(" + P + " >= " + SatText + " || " + Capped + ")";
+          V.GuardExpr = V.GuardExpr ? Below + " && " + *V.GuardExpr : Below;
+          V.Reasons.push_back(
+              "occupancy: the GPU pragma hands out " + P +
+              " parallel iteration(s); below the device's " + SatText +
+              " its compute runs at that fraction of the rate (x " + SatText +
+              " / P), so the guard adds (" + Below + ")");
+        }
+      }
       V.Reasons.push_back("-> GPU_OFFLOAD" +
                           (V.GuardExpr ? " if (" + *V.GuardExpr + ")"
                                        : std::string(" unconditionally")) +
@@ -1246,6 +1406,21 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
     V.Costs.GpuComputeUs =
         std::max(V.Costs.Flops * usPerFlop(Machine.GpuThroughputGFs),
                  V.Costs.TouchedBytes * usPerByte(Machine.GpuBandwidthGBs));
+    // Phase 3.3: P = N * m parallel iterations below saturation.
+    std::string OccNote;
+    if (Sat > 0.0 && (!Par || !Par->Text.empty())) {
+      OccNote = ParUnknown;
+    } else if (Sat > 0.0) {
+      const double P = static_cast<double>(N) * Par->Const;
+      if (P >= 1.0 && P < Sat) {
+        V.Costs.GpuComputeUs *= Sat / P;
+        OccNote = "occupancy: " + fmtNum(P) + " parallel iteration(s), below "
+                  "the device's " + SatText + ": GPU compute x " +
+                  fmtNum(Sat / P);
+      }
+    }
+    if (!OccNote.empty())
+      V.Reasons.push_back(OccNote);
     V.Costs.GpuUs =
         V.Costs.GpuLaunchUs + V.Costs.GpuTransferUs + V.Costs.GpuComputeUs;
     if (!Machine.HasGpu)
@@ -1354,6 +1529,30 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
 
     if (Machine.HasGpu && RateGpu < RateCpu) {
       double NStar = (LaunchFixedUs - ThreadFixedUs) / (RateCpu - RateGpu);
+      // Phase 3.3: below n = S/m the GPU's compute is GpuComputeRate * S/m
+      // whatever n is, so it wins at
+      //   n >= (Launch - Thread + S/m * rate) / (rate_cpu - transfer rate),
+      // or else from S/m on, where the old crossover NStar (below it) holds.
+      if (Sat > 0.0 && (!Par || !Par->Text.empty())) {
+        V.Reasons.push_back(ParUnknown);
+      } else if (Sat > 0.0) {
+        // In the bound's units: P = (n - start) / step * m reaches S at
+        // start + step * S / m.
+        const double SatN = OStart + OStep * Sat / Par->Const;
+        if (std::max(NStar, 0.0) < SatN) {
+          double Below = SatN;
+          if (RateCpu > GpuTransferRate)
+            Below = std::min(SatN, (LaunchFixedUs - ThreadFixedUs +
+                                    SatN * GpuComputeRate) /
+                                       (RateCpu - GpuTransferRate));
+          V.Reasons.push_back(
+              "occupancy: the GPU pragma hands out " + ParText(LI.BoundText) +
+              " parallel iteration(s); below the device's " + SatText +
+              " its compute costs that of " + SatText + ": crossover n* = " +
+              fmtNum(Below) + " (was " + fmtNum(NStar) + ")");
+          NStar = Below;
+        }
+      }
       if (NStar <= 0.0) {
         V.Target = OffloadTarget::GpuOffload;
         V.Reasons.push_back(

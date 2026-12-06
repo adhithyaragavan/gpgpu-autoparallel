@@ -1,0 +1,49 @@
+# Phase 3.3 (-gpu-occupancy): the GPU's compute scaled by S / P below
+# saturation, from a machine file with saturation_iterations (S = 4096;
+# tests/occupancy.c pins the built-in defaults, which don't price it). Loop
+# lines are those of the generated fixture.
+#
+# P = n (no collapse: heat-3d's shape), n * m and n * 512 (collapse(2)),
+# 512 and 64 (constant), 8192 (at least S: unchanged), the constant-trip
+# branch (64 rows: GPU -> CPU), the per-element rates (crossover moved), and
+# a hoisted region whose condition carries the guard; outer loops from 1 and
+# by 8 count (n - 1) and n / 8 iterations, not the bound text n.
+RUN: %p05 %S/occupancy.c -machine=%S/Inputs/occupancy.json -- %cflags | FileCheck --check-prefix=ON %s
+ON-LABEL: occupancy.c:34:3
+ON: profitability : GPU_OFFLOAD if (((double)(n) >= 4096 || (double)(n) * ((1 * (double)(n) + 3 * (double)(n) * (double)(n)) - {{[0-9]+}}) - {{[0-9]+}} * (1 * (double)(n) + 3 * (double)(n) * (double)(n)) >= {{[0-9]+}}) && (double)(n) * ((1 * (double)(n) + 3 * (double)(n) * (double)(n)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+ON: occupancy: the GPU pragma hands out (double)(n) parallel iteration(s); below the device's 4096
+ON-LABEL: occupancy.c:84:3
+ON: profitability : GPU_OFFLOAD if (((double)(n) * (double)(m) >= 4096 || {{.*}} * (1 * (double)(m) + 3 * (double)(m) * (double)(m)) / (double)(m) >= {{[0-9]+}}) && {{.*}}){{$}}
+ON-LABEL: occupancy.c:134:3
+ON: profitability : GPU_OFFLOAD if (((double)(n) * 512 >= 4096 || {{.*}} - 2.2 * (512 + 1536 * (double)(n)) >= {{[0-9]+}}) && {{.*}}){{$}}
+ON-LABEL: occupancy.c:149:5
+ON: profitability : GPU_OFFLOAD if (512 * ((3 * (double)(n)) - {{[0-9]+}}) - {{[0-9]+}} * (3 * (double)(n)) >= {{[0-9]+}} && 512 * ((3 * (double)(n)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+ON-LABEL: occupancy.c:185:3
+ON: profitability : CPU_PARALLEL{{$}}
+ON: occupancy: 64 parallel iteration(s), below the device's 4096: GPU compute x 64
+ON: trip count 64 (known): {{.*}} + compute {{[0-9.]+}} us)
+ON-LABEL: occupancy.c:238:3
+ON: profitability : GPU_OFFLOAD if (64 * ({{.*}}) - {{[0-9]+}} * (6 * (double)(((__INTPTR_TYPE__)n - 1))) >= {{[0-9]+}} && 64 * ({{.*}}) >= {{[0-9]+}}){{$}}
+ON-LABEL: occupancy.c:275:3
+ON: profitability : GPU_OFFLOAD if (8192 * ((6 * (double)(((__INTPTR_TYPE__)m - 1))) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
+ON: occupancy: 8192 parallel iterations, at least the device's 4096: fills it
+ON-LABEL: occupancy.c:312:3
+ON: profitability : GPU_OFFLOAD if (n >= 2048){{$}}
+ON: occupancy: the GPU pragma hands out n parallel iteration(s); below the device's 4096 its compute costs that of 4096: crossover n* = {{[0-9.]+}} (was {{[0-9.]+}})
+ON-LABEL: occupancy.c:373:5
+ON: profitability : GPU_OFFLOAD{{$}}
+ON: occupancy: the GPU pragma hands out ((double)(n) - 1) parallel iteration(s)
+ON: data region (line 355): resident in target data if((((double)(n) - 1) >= 4096 || {{.*}} * (double)(n) / (((double)(n) - 1)) >= {{[0-9]+}}) && {{.*}}
+ON-LABEL: occupancy.c:484:3
+ON: profitability : GPU_OFFLOAD if ((((double)(n)) / 8 >= 4096 || {{.*}} * (double)(n) / (((double)(n)) / 8) >= {{[0-9]+}}) && {{.*}}){{$}}
+
+# Off, and a machine file without the key: the old pricing (no occupancy
+# lines; the 64 rows stay on the GPU).
+RUN: %p05 %S/occupancy.c -machine=%S/Inputs/occupancy.json -gpu-occupancy=off -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-NOT: occupancy:
+OFF-LABEL: occupancy.c:185:3
+OFF: profitability : GPU_OFFLOAD{{$}}
+OFF-NOT: occupancy:
+OFF-LABEL: occupancy.c:312:3
+OFF: profitability : GPU_OFFLOAD if (n >= 1024){{$}}
+OFF-NOT: occupancy:

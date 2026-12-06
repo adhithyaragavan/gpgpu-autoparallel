@@ -50,6 +50,29 @@ def fit_copy(points):
     return max(mt - slope * mb, 0.0), 1.0 / slope / 1e3
 
 
+def fit_saturation(points, rate):
+    """Fits S in rate(p) = rate * min(1, p / S) to the tpar sweep
+    [[p, G/s], ...], in log space (each point weighs alike): the cost
+    model's occupancy term (Phase 3.3) is this curve, with the device's rate
+    the model uses (`tops`), so only S is fitted. Grid 2^(1/32), rounded up
+    (against the GPU). Returns (S, rms of the log residual, reached), reached
+    False when the sweep's largest p is still below S (the curve hasn't
+    flattened: S is then at least that)."""
+    import math
+    lp = [math.log(p) for p, _ in points]
+    lr = [math.log(r) for _, r in points]
+    lR = math.log(rate)
+    best = None
+    for k in range(0, 32 * 24 + 1):  # S = 2^(k/32), 1 .. 2^24
+        ls = k / 32 * math.log(2)
+        sse = sum((r - (lR - max(0.0, ls - x))) ** 2 for r, x in zip(lr, lp))
+        if best is None or sse < best[0] - 1e-12:
+            best = (sse, k)
+    sse, k = best
+    s = 2.0 ** ((k + 1) / 32) if k < 32 * 24 else 2.0 ** 24
+    return s, math.sqrt(sse / len(lr)), s <= max(p for p, _ in points)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -137,6 +160,15 @@ def main():
         raw["map_from_fit"] = {"latency_us": lat_from, "gbs": bw_from}
         tstream = step("device_stream_gbs", lambda: run(binary, "tstream", env=env))
         tops = step("device_ops_gops", lambda: run(binary, "tops", env=env))
+        # Phase 3.3: the rate by parallel iterations, 32 .. 2^20.
+        par = step("device_par_gops", lambda: [[1 << k, run(binary, "tpar", 1 << k, env=env)]
+                                               for k in range(5, 21)])
+        sat, sat_rms, reached = fit_saturation(par, tops)
+        raw["saturation_fit"] = {"iterations": sat, "gops": tops,
+                                 "rms_log_residual": sat_rms, "reached": reached}
+        if not reached:
+            print(f"WARNING: the tpar sweep never reached the device's rate; "
+                  f"saturation_iterations {sat:.0f} is a lower bound", flush=True)
         out["gpu"] = {
             "kernel_launch_us": round(launch, 3),
             # One bandwidth prices both directions: the per-byte average.
@@ -144,6 +176,7 @@ def main():
             "throughput_gflops": round(tops, 3),
             "bandwidth_gbs": round(tstream, 3),
             "init_us": round(max(statistics.median(tfirst) - launch, 0.0), 3),
+            "saturation_iterations": round(sat),
         }
         smi = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version",
                               "--format=csv,noheader"], capture_output=True, text=True)

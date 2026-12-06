@@ -60,6 +60,8 @@ ABLATIONS = {
     # bounds): off = hoisting as before, which never fired gated.
     "hoist-checks-off": ["-hoist-checks=off", "-hoist-macros=off"],
     "hoist-off": ["-hoist=off"],
+    # Phase 3.3: no occupancy term (every GPU loop fills the device).
+    "occupancy-off": ["-gpu-occupancy=off"],
 }
 DIAG_KERNELS = ("ludcmp", "lu")
 FETCH = os.path.join(REPO, "eval", "llm_baseline", "fetch_polybench.sh")

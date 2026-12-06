@@ -36,7 +36,15 @@
 //   t_seq = max(flops / CpuGFs,           touched / (DramBW * SingleCoreShare))
 //   t_cpu = max(flops / (CpuGFs * Cores), touched / DramBW) + ThreadStartUs
 //   t_gpu = KernelLaunchUs + transfer / PcieBW
-//                          + max(flops / GpuGFs, touched / GpuBW)
+//                          + max(flops / GpuGFs, touched / GpuBW) * max(1, S/P)
+//
+// The last factor (Phase 3.3, -gpu-occupancy) is the occupancy term: P is
+// how many parallel iterations the GPU pragma hands out (the trip count,
+// times the inner loop's under collapse(2)), S how many the device needs to
+// reach its measured rates (MachineModel::GpuSaturationIters; 0 = not
+// modelled, factor 1). heat-3d's uncollapsed loop hands out 118 iterations,
+// each a serial 118x118 nest, and ran 11x slower on the T4 than the model
+// said (NOTES 2026-12-06).
 //
 // `transfer` (host<->device, over PCIe) is deliberately a separate quantity
 // from `touched` (DRAM traffic). Conflating them is precisely what makes naive
@@ -192,6 +200,16 @@ struct MachineModel {
 
   /// Device memory bandwidth (HBM/GDDR), used for the device-side roofline.
   double GpuBandwidthGBs = 700.0;
+
+  /// Phase 3.3 (-gpu-occupancy): how many parallel iterations a kernel
+  /// needs for the device to reach GpuThroughputGFs/GpuBandwidthGBs. A GPU
+  /// loop that hands out P < S iterations (its trip count, times the inner
+  /// loop's under collapse(2)) runs each serially on far fewer lanes than
+  /// the device has: its compute time is scaled by S / P. Measured by
+  /// eval/calibrate/'s `tpar` sweep (the key saturation_iterations). 0 = not
+  /// modelled, every loop priced as filling the device (the built-in
+  /// defaults, and machine files without the optional key).
+  double GpuSaturationIters = 0.0;
 
   /// Host double-precision throughput, per core.
   double CpuThroughputGFs = 4.0;
@@ -445,6 +463,18 @@ private:
                                  const RegionPlan *Plan);
   double inspectUsPerIter(const LoopSafety &Safety) const;
 
+  /// Phase 3.3 (-gpu-occupancy): the inner loop's share of the parallel
+  /// iterations the GPU pragma hands out: 1 without collapse(2), else the
+  /// collapsed child's trip count, a constant or (Text) a run-time
+  /// expression; nullopt when it can't be said (no cap is applied then).
+  struct ParFactor {
+    double Const = 1.0;
+    std::string Text; ///< non-empty: times this expression
+  };
+  std::optional<ParFactor> parallelFactor(const LoopInfo &LI,
+                                          const LoopSafety &Safety,
+                                          const RegionPlan *Plan) const;
+
   /// Phase 2.1 op count of S: own operations, and callees' (counted at each
   /// call, transitively), each multiplied by the constant trip counts of the
   /// loops around it.
@@ -469,6 +499,8 @@ private:
   llvm::DenseMap<const clang::ForStmt *, std::string> Nested;
   llvm::DenseMap<const clang::FunctionDecl *, double> OpCache;
   llvm::DenseMap<const clang::ForStmt *, const LoopInfo *> LoopOf;
+  /// setLoops' vector (LoopInfo::Children index it), or null.
+  const std::vector<LoopInfo> *AllLoops = nullptr;
   llvm::DenseMap<const clang::FunctionDecl *, double> FnOps;
   llvm::DenseSet<const clang::FunctionDecl *> Counting;
 };

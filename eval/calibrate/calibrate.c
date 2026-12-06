@@ -20,6 +20,8 @@
 //         tcopy <bytes> to|from   an empty `target data` mapping that many
 //                             bytes (allocate, copy one way, free), us
 //         tstream / tops      triad bandwidth / ops on the device, G.../s
+//         tpar <p>            ops on the device, G/s, when a kernel hands
+//                             out only p parallel iterations (Phase 3.3)
 //
 // Bytes and ops are counted the way the cost model counts them
 // (Profitability.cpp): the triad touches 24 B per element (no write-allocate
@@ -365,6 +367,38 @@ static double target_ops(void) {
   sink = x.a[n / 3];
   return (double)OPS_PER_ELEM * n / us / 1e3;
 }
+// Phase 3.3: the device's rate when a kernel hands out only p parallel
+// iterations, each a serial chain of ops (heat-3d's uncollapsed i loop:
+// 118 iterations, each a 118x118 nest). The total is fixed, so the time
+// shows how many iterations the device needs to reach its rate
+// (calibrate.py fits saturation_iterations from the sweep).
+#define PAR_TOTAL_OPS (1L << 29)
+static void dev_par(struct args *x) {
+  double *a = x->a;
+  const long n = x->n;
+  const long reps = PAR_TOTAL_OPS / OPS_PER_ELEM / n;
+#pragma omp target teams distribute parallel for
+  for (long i = 0; i < n; i++) {
+    double v = a[i];
+    for (long r = 0; r < reps; r++) {
+      FMA64(v)
+    }
+    a[i] = v;
+  }
+}
+
+static double target_par(long p) {
+  struct args x = {alloc(p, 1), NULL, NULL, p};
+  double us;
+#pragma omp target data map(tofrom : x.a[0:p])
+  {
+    dev_par(&x);
+    us = best(3, dev_par, &x);
+  }
+  sink = x.a[p / 3];
+  return (double)(PAR_TOTAL_OPS / OPS_PER_ELEM / p) * OPS_PER_ELEM * p / us /
+         1e3;
+}
 #endif
 
 int main(int argc, char **argv) {
@@ -412,6 +446,9 @@ int main(int argc, char **argv) {
     v = target_stream();
   else if (!strcmp(b, "tops"))
     v = target_ops();
+  else if (!strcmp(b, "tpar") && argc == 3 && atol(argv[2]) > 0 &&
+           atol(argv[2]) <= PAR_TOTAL_OPS / OPS_PER_ELEM)
+    v = target_par(atol(argv[2]));
 #endif
   else {
     fprintf(stderr, "unknown benchmark %s\n", b);

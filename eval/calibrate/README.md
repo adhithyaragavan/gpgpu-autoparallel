@@ -39,13 +39,17 @@ is private, so the notebook carries them).
         "pcie_bandwidth_gbs": ...,         // map(to)/map(from) of 1 MiB..256 MiB, fitted
         "throughput_gflops": ...,          // the ops kernel on the device
         "bandwidth_gbs": ...,              // triad on the device, data resident
-        "init_us": ...                     // first `target` in a process, minus a launch
+        "init_us": ...,                    // first `target` in a process, minus a launch
+        "saturation_iterations": ...       // optional: parallel iterations a kernel needs
+                                           // to reach throughput_gflops (tpar sweep, S fitted at tops's rate)
       },
       "measured": ..., "host": ..., "device": ..., "compiler": ..., "notes": ..., "raw": {...}
     }
 
 Every field of a section is required, except the two `strided_` keys (Phase
-3.2: without them, column walks aren't priced), and unknown keys are errors.
+3.2: without them, column walks aren't priced) and `saturation_iterations`
+(Phase 3.3: without it, every GPU loop is priced as filling the device), and
+unknown keys are errors.
 The `strided_` keys are both tables of `[rows, ns]` (rows increasing) or both
 plain numbers (one cost at every length: older files). `strided_access_own_ns`
 may be added beside the tables only.
@@ -93,3 +97,11 @@ people; the tool doesn't read them. A machine flag given on the command line
 - `raw.first_parallel_if0_us` is a first `parallel if(c)` with c false at
   run time. It says whether a false guard still pays the runtime's start:
   about 1 µs on the M4, about 70 µs of 400 µs on Linux libomp in Docker.
+- **Saturation** (`saturation_iterations`, Phase 3.3) comes from the `tpar`
+  sweep: a kernel handing out p = 32 .. 2^20 parallel iterations, each a
+  serial chain of the ops kernel's multiply-adds, 2^29 ops in all (best of
+  3). `calibrate.py` fits rate(p) = tops min(1, p / S) in log space (S only, rounded up) and writes
+  S; the sweep and the fit are under `raw`. `p05tool` scales a GPU loop's
+  compute by S / P when it hands out P < S iterations (its trip count,
+  times the inner loop's under collapse(2); `-gpu-occupancy`). The sweep is
+  compute-bound; memory-bound loops get the same factor.

@@ -4829,3 +4829,61 @@ Two possible fixes (not done; user to choose):
 Decision accuracy on this run (T4, 4 threads): calibrated analytic 13/30 right, regret 1.17,
 1.30x; built-in model 16/30, 1.35x; learned LOOCV 25/30, regret 1.18, 1.28x; always parallel
 0.91x. The calibrated model's right count fell from 17 (run 6), partly heat-3d.
+
+## 2026-12-06 — Phase 3.3: GPU occupancy term (`-gpu-occupancy`, user's choice: option 1)
+
+Fix for the heat-3d regression above. The cost model priced a GPU loop's `n * W` ops at the
+device's full rate, whatever `n` was; heat-3d's uncollapsed `i` loop hands out 118 iterations.
+
+- **Model.** `t_gpu = launch + transfer + max(ops, bytes) * max(1, S / P)`. P is the number of
+  parallel iterations the GPU pragma hands out: the trip count, times the collapsed child's trip
+  count under collapse(2) (`parallelFactor`: constant, or the child's `InnerTrips` text; unknown
+  when hoisting can't name it, NoInnerTrips, and then no cap: priced as before, reported). S is
+  a new optional machine key `gpu.saturation_iterations` (flag `-gpu-saturation-iterations`).
+  The same factor scales the bandwidth term (the sweep is compute-bound; noted in README).
+- **Guards.** Symbolic work: `(P >= S || n * (W - Kc) - Sr * W [/ m] >= Tc) && <old guard>`,
+  Kc/Tc/Sr over the host's per-op cost and rounded against the GPU (`ceilCoef`: 3 significant
+  digits, checked against what `coefText` prints). Constant P folds the test. Known trip count:
+  compute x S/P. Symbolic trip count with constant work: the crossover moves to where the
+  launch and S/m iterations' compute are recovered, capped at S/m. P >= S: unchanged.
+- **Off = byte-identical.** No key, or `-gpu-occupancy=off`: nothing new is priced or printed
+  (checked: tests/occupancy.c reports identical but for the machine path; lit unchanged).
+- **Calibration.** `calibrate.c tpar <p>`: a `target teams distribute parallel for` over p
+  iterations, each a serial FMA chain, 2^29 ops in all, p = 32 .. 2^20; `calibrate.py` fits
+  rate(p) = R min(1, p/S) in log space (grid of 2^(1/8)). Smoke-tested on the Docker host-offload
+  device (flat rate, S = 1, as it should be there). Not run on the T4 yet: S comes from the
+  next Kaggle calibration run; only that key is merged into `machine/kaggle-t4.json` (the rest
+  of the model stays frozen), then the PolyBench/ablation notebooks are regenerated
+  (`occupancy-off` ablation set added).
+- **Placeholder check** (S = 4096, scratch file, not committed): heat-3d's guard becomes
+  `(n >= 4096 || ...) && ...`, false at n = 120, so its region and loops stay on the host. Every
+  PolyBench GPU guard gains the clause; pragma and region counts unchanged (decisions move at
+  run time).
+- New `tests/occupancy.{c,test}` (+ `tests/Inputs/occupancy.json`, S = 4096 placeholder),
+  `eval/runtime/occupancy_main.c` (all-cpu, gated, naive bit-identical; OFFLOAD=1 naive/gated
+  in Docker bit-identical); in CI.
+- Not modelled: the host's analogue (fewer outer iterations than cores), uncoalesced accesses
+  across threads (heat-3d's threads walk planes 115 KB apart), nvc's team sizing; S folds all of
+  that into one number measured on a compute kernel.
+
+**Review (same day): no wrong output or false SAFE.** Byte-identity confirmed over 70 inputs
+(fixtures, benchmarks, 30 PolyBench kernels; no -machine, kaggle-t4 gated/naive, m4, key +
+`-gpu-occupancy=off`). Rewrites compile and run bit-identical at S = 1, 4096, 1e9 (Mac, and
+OFFLOAD=1 in Docker on hoist/hoistchecks/branch/work/maps/amortize/occupancy). Fixed:
+1. Crash: S = 1e-310 made `ceilCoef`'s `std::stod` throw (denormal coefficient). Now S must be 0
+   or in [1, 2^40], from the file or the flag (validated after merging), and `strtod` is used.
+2. `-gpu-saturation-iterations=inf` printed `inf` into the guard (doesn't compile): same check.
+3. P was the bound text: `for (i = 1; i < n; ...)` and `i += 8` were counted as n iterations,
+   saying "fills the device" where it doesn't (against the conservative direction). P is now
+   `(n - start [+1 for <=]) / step` for ascending loops with a constant start; the capped term
+   becomes `Sr * W * n / P` there, and the per-element crossover moves to start + step * S / m
+   (an approximation: below it, compute is priced at that many iterations' worth). Descending or
+   non-constant-start outer loops: P unknown, not priced (reported). The model's total work n * W
+   still uses the bound text (pre-existing).
+4. Calibration fitted R and S together; a curve not flat by 2^20 gave S at the sweep's end and R
+   half the peak. Now R is pinned to `tops` (the rate the model uses), only S is fitted on a
+   2^(1/32) grid rounded up, and the fit says whether the sweep reached the rate (warning if not).
+Pre-existing, seen while testing: a descending loop with a constant start and a symbolic bound
+(`for (i = 511; i >= n; i--)`) gets `if (n >= 8)`-style guards, which grow the wrong way (its
+trip count falls as n rises). Not fixed here.
+New cases in tests/occupancy.{c,test}: outer from 1 (in the hoisted region), by 8, descending.
