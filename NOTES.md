@@ -4782,3 +4782,11 @@ the current notebook's run. Session check: p05 and seq within 3% of run 6 (geome
   differs" column; before, an ablation's geomean covered only its changed kernels (checks-off
   read 1.54x).
 - `accuracy.py` doesn't use this run (no naive in the session).
+
+**2026-12-06 fix: ablation notebook refused to start.** 0628b65 added a `naive` ablation set,
+and the notebook passed it as `--extra naive`; gpu_run.py refuses `--extra gated/naive` (its
+built-in sets), so the Kaggle run stopped at the run cell with nothing measured. `--extra` now
+leaves out the built-in sets (`BUILTIN_SETS`); `p05-naive` reads `rewrites/naive/` as before.
+Missed because the 2026-12-05 smoke test ran the PolyBench notebook's rewrites, not the
+ablation notebook's command. This time the generated command itself ran (MINI, host offload in
+Docker, 30 kernels x 12 variants): all ok or same, all exact or within tolerance.

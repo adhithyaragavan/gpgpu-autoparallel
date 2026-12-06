@@ -43,6 +43,10 @@ ABL_OUT = os.path.join(REPO, "eval", "colab", "ablation_t4.ipynb")
 # -machine, the built-in model, GPU included). naive is here too, so one
 # session has every strategy eval/decisions/accuracy.py compares (the sixth
 # T4 run's naive predates the Phase 3.3 hoisting fix).
+# gpu_run.py's own rewrite sets: their variants exist without --extra (and
+# --extra refuses them), so an ablation set by that name is listed in
+# --variants only.
+BUILTIN_SETS = ("gated", "naive")
 ABLATIONS = {
     "naive": ["-policy", "naive"],
     "builtin": None,
@@ -340,7 +344,7 @@ python3 gpu_run.py --pb polybench --src rewrites --cc $NVC --omp-flags "-mp=gpu 
   --threads $(nproc) --runs 3 --dataset DATASET --csv ablation-t4.csv \\
   --variants seq p05 VARIANTS --extra NAMES
 """.replace("DATASET", args.dataset).replace("VARIANTS", " ".join("p05-" + n for n in names))
-                         .replace("NAMES", " ".join(names)))
+                         .replace("NAMES", " ".join(n for n in names if n not in BUILTIN_SETS)))
         cells[-1] = cell("code", """import csv, math, os
 CSV = os.path.join(os.environ['P05_ROOT'], 'ablation-t4.csv')
 rows = list(csv.DictReader(open(CSV)))
