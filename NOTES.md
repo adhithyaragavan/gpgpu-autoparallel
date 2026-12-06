@@ -4790,3 +4790,42 @@ leaves out the built-in sets (`BUILTIN_SETS`); `p05-naive` reads `rewrites/naive
 Missed because the 2026-12-05 smoke test ran the PolyBench notebook's rewrites, not the
 ablation notebook's command. This time the generated command itself ran (MINI, host offload in
 Docker, 30 kernels x 12 variants): all ok or same, all exact or within tolerance.
+
+## 2026-12-06 — Phase 3.3: second T4 ablation run (tool 0628b65 + 5660e2b notebook)
+
+`eval/ablation/results/ablation-t4.csv` (Kaggle T4, 4 threads, LARGE, min of 3): 30 kernels x
+12 variants, all ran; ludcmp 2.42e-9 as before (nvc reassociation, NOTES 2026-11-28), symm naive
+2.2e-16. `accuracy.py` and `report.py` rerun on it.
+
+| variant | vs seq | rewrite differs |
+|---|---|---|
+| p05 (default, hoist-checks on) | 1.30x | - |
+| hoist-checks off | **1.41x** | 14 |
+| hoist off | **1.41x** | 14 |
+| builtin model | 1.35x | 30 |
+| naive | 0.91x | 30 |
+| symbolic-trips off / strided off / branches off | 1.23x / 1.19x / 1.23x | |
+
+**Hoisting over run-time checks (0628b65) loses on the T4, all through heat-3d:** 0.20x with it
+(1000 GPU launches), 2.23x without (CPU). 11x on one kernel is 11^(1/30) = 1.08 on the geomean,
+the whole 1.30 -> 1.41 gap. Other kernels move within noise (2mm/3mm 0.88-0.91 of hoist-off,
+gemver/syr2k slightly better).
+
+Cause (from the report with `machine/kaggle-t4.json`): heat-3d's `i` loops (73:9, 83:9) are
+GPU_OFFLOAD **without collapse** ("the inner loop needs its own run-time alias check"), so the
+target pragma distributes only `i`, 118 iterations, each a serial 118x118 inner nest. The model
+prices `n * W` ops at the GPU's full-device rate, i.e. assumes enough parallel iterations to fill
+the device. Before 0628b65 the per-launch transfer kept these loops on the CPU, which hid the
+error; once the target data region amortizes the transfer, the GPU wins the pricing. Measured:
+~9 ms per launch (seq 2.0 s / 0.20 / 1000), far from the priced cost.
+
+Two possible fixes (not done; user to choose):
+1. Model: cap GPU parallelism at the distributed trip count (occupancy term: time >= W x
+   per-thread op cost when trips < resident threads). General; touches the frozen model.
+2. Codegen: inside a target data region whose condition C already tests the arrays' hulls apart,
+   the inner loops' alias checks are implied, so the GPU loop can collapse. Narrow; needs a
+   soundness argument and review.
+
+Decision accuracy on this run (T4, 4 threads): calibrated analytic 13/30 right, regret 1.17,
+1.30x; built-in model 16/30, 1.35x; learned LOOCV 25/30, regret 1.18, 1.28x; always parallel
+0.91x. The calibrated model's right count fell from 17 (run 6), partly heat-3d.

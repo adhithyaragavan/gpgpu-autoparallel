@@ -94,7 +94,23 @@ Source: `eval/ablation/results/ablation-t4-1.csv` (one Kaggle session, 2026-12-0
 | p05-branches-off | 1.34x | 16 | 4 | 30 | 13 | ludcmp 2.42e-09 | 2 |
 | p05-checks-off | 1.31x | 14 | 3 | 30 | 17 | ludcmp 2.42e-09 | 0 |
 
-T4 ablations with the current tool: not run yet (`eval/colab/ablation_t4.ipynb`, its CSV goes to `eval/ablation/results/ablation-t4.csv`).
+### T4 ablations (current tool, with naive and the hoisting switches)
+
+Source: `eval/ablation/results/ablation-t4.csv`
+
+| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | rewrite differs from p05 | not exact | GPU launches > 0 |
+|---|---|---|---|---|---|---|---|
+| p05 | 1.30x | 14 | 5 | 30 | - | ludcmp 2.42e-09 | 3 |
+| p05-naive | 0.91x | 15 | 10 | 30 | 30 | ludcmp 5.42e-09, symm 2.21e-16 | 29 |
+| p05-builtin | 1.35x | 17 | 5 | 30 | 30 | ludcmp 2.42e-09 | 3 |
+| p05-symbolic-off | 1.23x | 14 | 6 | 30 | 28 | ludcmp 2.42e-09 | 0 |
+| p05-fixed-off | 1.27x | 14 | 7 | 30 | 7 | ludcmp 2.42e-09 | 3 |
+| p05-strided-off | 1.19x | 14 | 7 | 30 | 15 | ludcmp 2.42e-09 | 1 |
+| p05-maps-bound | 1.31x | 17 | 6 | 30 | 29 | ludcmp 2.42e-09 | 0 |
+| p05-branches-off | 1.23x | 14 | 6 | 30 | 13 | ludcmp 2.42e-09 | 3 |
+| p05-checks-off | 1.30x | 13 | 4 | 30 | 20 | ludcmp 2.42e-09 | 0 |
+| p05-hoist-checks-off | 1.41x | 16 | 4 | 30 | 14 | ludcmp 2.42e-09 | 2 |
+| p05-hoist-off | 1.41x | 15 | 4 | 30 | 14 | ludcmp 2.42e-09 | 2 |
 
 ## 3. Applications vs the expert OpenMP (Phase 3.2)
 
@@ -333,21 +349,22 @@ Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log 
 
 Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log bytes/iter <= 3.7 then (if SAFE loops <= 2.5 then (sequential) else (parallel)) else (parallel)
 
-### t4 (run 6, before the Phase 3.3 hoisting fix), 4 threads (30 kernels; parallel fastest on 17)
+### t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 18)
 
 | decision maker | right | wrong | regret (geomean) | worst | speedup vs seq (geomean) |
 |---|---|---|---|---|---|
-| analytic (calibrated) | 17 | 13 | 0.99 | trmm 2.02 | 1.42x |
-| always sequential | 16 | 14 | 1.41 | 3mm 3.49 | 1.00x |
-| always parallel | 19 | 11 | 1.97 | durbin 70.85 | 0.72x |
-| learned, LOOCV (ours) | 22 | 8 | 1.62 | durbin 70.85 | 0.87x |
+| analytic (calibrated) | 13 | 17 | 1.17 | heat-3d 5.13 | 1.30x |
+| analytic (built-in model) | 16 | 14 | 1.13 | heat-3d 5.12 | 1.35x |
+| always sequential | 15 | 15 | 1.52 | mvt 4.49 | 1.00x |
+| always parallel | 20 | 10 | 1.67 | durbin 68.82 | 0.91x |
+| learned, LOOCV (ours) | 25 | 5 | 1.18 | heat-3d 4.99 | 1.28x |
 
-Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log ops/iter <= 0.739 then (if SAFE loops <= 0.5 then (parallel) else (sequential)) else (if share SAFE <= 0.775 then (parallel) else (sequential))
+Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.65 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
 
 ### Setup cost on a new machine
 
 - Analytic: the calibration microbenchmarks (`eval/calibrate/`, one notebook run: a few minutes on the T4), then no runs of the application.
-- Learned: a training set, i.e. both pure strategies of every training kernel measured on that machine: 5.8 min of kernel time for one run of each on the T4 at LARGE (min of 3 runs: x3), before building and checking, and again for each new machine or input size.
+- Learned: a training set, i.e. both pure strategies of every training kernel measured on that machine: 5.5 min of kernel time for one run of each on the T4 at LARGE (min of 3 runs: x3), before building and checking, and again for each new machine or input size.
 
 ## 8. Correctness vs learned parallelizers (Phase 2.5 item 4)
 

@@ -26,19 +26,20 @@ Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log 
 
 Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log bytes/iter <= 3.7 then (if SAFE loops <= 2.5 then (sequential) else (parallel)) else (parallel)
 
-## t4 (run 6, before the Phase 3.3 hoisting fix), 4 threads (30 kernels; parallel fastest on 17)
+## t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 18)
 
 | decision maker | right | wrong | regret (geomean) | worst | speedup vs seq (geomean) |
 |---|---|---|---|---|---|
-| analytic (calibrated) | 17 | 13 | 0.99 | trmm 2.02 | 1.42x |
-| always sequential | 16 | 14 | 1.41 | 3mm 3.49 | 1.00x |
-| always parallel | 19 | 11 | 1.97 | durbin 70.85 | 0.72x |
-| learned, LOOCV (ours) | 22 | 8 | 1.62 | durbin 70.85 | 0.87x |
+| analytic (calibrated) | 13 | 17 | 1.17 | heat-3d 5.13 | 1.30x |
+| analytic (built-in model) | 16 | 14 | 1.13 | heat-3d 5.12 | 1.35x |
+| always sequential | 15 | 15 | 1.52 | mvt 4.49 | 1.00x |
+| always parallel | 20 | 10 | 1.67 | durbin 68.82 | 0.91x |
+| learned, LOOCV (ours) | 25 | 5 | 1.18 | heat-3d 4.99 | 1.28x |
 
-Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log ops/iter <= 0.739 then (if SAFE loops <= 0.5 then (parallel) else (sequential)) else (if share SAFE <= 0.775 then (parallel) else (sequential))
+Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.65 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
 
 ## Setup cost on a new machine
 
 - Analytic: the calibration microbenchmarks (`eval/calibrate/`, one notebook run: a few minutes on the T4), then no runs of the application.
-- Learned: a training set, i.e. both pure strategies of every training kernel measured on that machine: 5.8 min of kernel time for one run of each on the T4 at LARGE (min of 3 runs: x3), before building and checking, and again for each new machine or input size.
+- Learned: a training set, i.e. both pure strategies of every training kernel measured on that machine: 5.5 min of kernel time for one run of each on the T4 at LARGE (min of 3 runs: x3), before building and checking, and again for each new machine or input size.
 
