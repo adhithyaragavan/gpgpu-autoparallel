@@ -4887,3 +4887,34 @@ Pre-existing, seen while testing: a descending loop with a constant start and a 
 (`for (i = 511; i >= n; i--)`) gets `if (n >= 8)`-style guards, which grow the wrong way (its
 trip count falls as n rises). Not fixed here.
 New cases in tests/occupancy.{c,test}: outer from 1 (in the hoisted region), by 8, descending.
+
+## 2026-12-08: T4 saturation calibrated; occupancy key merged
+
+The user ran `eval/colab/calibrate.ipynb` (tool 349525b) on Kaggle, 2026-12-07. Its `tpar` sweep
+(`raw.device_par_gops_2026_12_07` in `machine/kaggle-t4.json`) rises in proportion to p up to
+4096 iterations (2.1 G/s at 32 .. 169 G/s at 4096), then holds at 136-170 G/s through 2^20. The
+fit reached the rate. Iterations per unit of full rate are constant from 128 to 4096: p * R / rate
+is 3486-3528 at R = 145.8. At 32 and 64 it is 2201 (fewer than a warp's worth per SM).
+
+**Merged: `gpu.saturation_iterations = 3158`, nothing else** (the rest of the model stays frozen,
+as for the strided keys). The notebook's own fit pinned R at that run's `device_ops_gops`
+(131.1 G/s) and gave 2834. The tool multiplies S by the file's frozen `throughput_gflops`
+(145.8), so S is refitted on the same sweep at 145.8: 3158, rms log residual 0.152 vs 0.182.
+Both fits are kept in `raw` (`saturation_fit_2026_12_07`, `..._frozen_tops`). Calibrating S
+against a different R than the file's would understate the cost below saturation by
+145.8/131.1 = 11 %.
+
+**Predicted effect at LARGE** (static, before the T4 run). Every occupancy clause was evaluated at
+the LARGE sizes, occupancy on vs off with this file (scratch script, not committed):
+- No verdict changes statically. 81 GPU pragmas either way.
+- At run time, the clause is false on loops with P of 120-2160. Where the old guard was already
+  false, nothing changes. The rest were unconditional GPU loops in deriche, doitgen, fdtd-2d,
+  gemver, gramschmidt, jacobi-2d, mvt and syr2k, plus heat-3d's two region loops. The sixth T4
+  ablation run launched 0 GPU kernels gated on all of those except heat-3d (1000 launches), so
+  their enclosing branch or region test already kept them on the host.
+- 2mm and 3mm keep their GPU loops (collapsed, P = ni * nj >= 3158).
+- Expected: heat-3d back on the host (0.20x -> about 2.3x, as with hoist-checks off), the rest
+  unchanged; naive is unaffected (no cost model).
+
+Notebooks regenerated with this file: `ablation_t4.ipynb` (13 variants, adds `occupancy-off`;
+about 5 more minutes on the run's 1.1 h) and `polybench_t4.ipynb`. lit 50/50.
