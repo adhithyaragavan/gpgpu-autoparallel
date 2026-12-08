@@ -1,0 +1,56 @@
+# Where every number in the poster texts comes from
+
+Check this table before changing a number in `abstract.md` or `extended_abstract.md`. Sections refer
+to `eval/RESULTS.md` (regenerate with `python3 eval/report.py`). Word counts (2026-12-08, after the review): abstract
+236 (`wc -w`; 247 when hyphens and slashes split words); extended abstract 962 with title and
+references (997 split). The call does not say whether references count, so the total stays under 1000
+either way.
+
+| claim | value | source |
+|---|---|---|
+| M4 PolyBench geomean, T10: P05 / Polly / GCC / every SAFE loop | 2.08 / 2.62 / 0.98 / 1.37 | RESULTS §1 "Over all kernels" (`eval/polybench/results/m4-large.csv`, tool of 2026-11-20; the current tool measured 2.24x in RESULTS §5, without Polly) |
+| M4: P05 bit-identical on 30; Polly not exact on 5 | `=` column; polly `~` on gesummv, syrk, cholesky, lu, `X` on ludcmp | RESULTS §1 per-kernel table (5 of the 30 have no P05 pragma) |
+| M4: P05 right on 27 of 30 at T10 | 27 | RESULTS §1 "decision vs measured best" (`summarize.py`: within 10% of min(clang-seq, p05-all)) |
+| T4 geomean: P05 / offload every SAFE loop | 1.40 / 0.91 | RESULTS §2 current ablation table (`eval/ablation/results/ablation-t4.csv`) |
+| T4 per kernel: durbin naive 0.014 (74x loss), heat-3d naive 0.19 / P05 2.17, mvt naive 4.57 / P05 1.85 | | `ablation-t4.csv`, seq time / variant time |
+| T4: naive > 1.1x P05 on 11 kernels (2mm, 3mm, mvt, correlation, covariance, gemver, symm, syrk, trmm, gramschmidt, adi) | | `ablation-t4.csv`, recomputed by the review |
+| T4: only 2mm and 3mm launch GPU kernels under P05 (geomean without them 1.34x) | gpu_launches > 0 | `ablation-t4.csv` |
+| T4 time over the faster pure strategy (regret) 1.09 vs 1.68 | | RESULTS §7, t4 table (always-parallel = p05-naive) |
+| T4 ludcmp 2.42e-9; exact with `-Mvect=noassoc` | | RESULTS §2; NOTES.md (fp_diag, 5f8fa35) |
+| XSBench 4 of the expert's 5 `parallel for`; 0.95-0.99 on 4 configs; opt1 0.35-0.52 | | RESULTS §3 xsbench (`coverage.txt` counts `parallel for` constructs; the task sort is not one) |
+| CoMD (always -whole-program in `eval/comd/run.py`) 7/15 with -fp-reductions, 4/15 without; LJ 0.89-0.91 with fp; EAM 0.23-0.35 | | RESULTS §3 comd; without -whole-program: 2 (4 with fp), coverage.md |
+| Output checks: PolyBench exact `%a`; XSBench checksum; CoMD energies to 1e-9 | | `eval/polybench/`, `eval/xsbench/run.py`, `eval/comd/run.py` docstrings |
+| Archer + exact: P05 0 wrong / 53 groups; OMPar 48% / 36%; gpt-oss-120b 15% | rate = wrong / (wrong + correct), as `eval/llm_baseline/summarize.py` defines it (nested-wrong, fp-sensitive and non-compiling groups are outside it, which favours OMPar: over all groups OMPar-long is 61/138 = 44%) | RESULTS §8. MEDIUM, P05 with `-policy all-cpu -cpu-branches=off`; exact outputs at 2/8/16 threads, Archer at 4; P05 rows from tool 284222f (2026-11-20), not re-run since |
+| ipa=coarse: XSBench expert 4 -> 0 | | RESULTS §4 static ablations |
+| iter-locals off: XSBench 1 of 5, 0.16-0.34 of expert | | RESULTS §4 / §5 (loaded machine, load 2.3-2.6) |
+| all rules off: expert XSBench 4 -> 0, CoMD+fp 7 -> 2 | | RESULTS §4 ("all rules off" row) |
+| symbolic-trips off: M4 2.24x -> 1.05x (current tool, T10) | | RESULTS §5 (`timing-m4.md`) |
+
+## Figures
+
+`python3 docs/poster/figures.py` (needs matplotlib) draws `figures/apps`, `figures/t4` and
+`figures/correctness` (.svg, .png) from the same committed files.
+
+## References
+
+Cetus, AutoPar, iPat/OMP, Par4All/PIPS, PPCG, Polly-ACC, OpenMP Advisor, COMPOFF and OMPar are checked
+in `docs/related_work.md`. Two were added for the poster and still need a
+check against the publisher's record ([verify]):
+- Archer: S. Atzeni et al., "ARCHER: Effectively Spotting Data Races in Large OpenMP Applications",
+  IPDPS 2016.
+- XSBench: J. Tramm et al., "XSBench - The Development and Verification of a Performance Abstraction
+  for Monte Carlo Reactor Analysis", PHYSOR 2014.
+
+## Claims deliberately not made
+
+- No "within x% of expert" over both applications: CoMD EAM is 0.23-0.35 of expert.
+- "Par4All/PIPS analyses calls and generates GPU code" is what related_work.md records; whether it
+  makes a priced per-loop GPU/CPU/sequential choice is still [verify], so the texts claim no difference
+  there. Read the IMPACT 2011 paper before submission.
+- No T4 all-cpu (threads only) baseline exists; a reviewer may ask whether threading every SAFE loop
+  does as well as P05 there. Candidate for the next Kaggle run.
+- Polly is not called wrong: four of its five differences are within tolerance (`~`), one differs.
+- Related-work claims marked [verify] in `docs/related_work.md` are not used, except those taken from
+  abstracts (OpenMP Advisor: trained on the target) and from the Polly-ACC paper (inlining).
+- PolyBench offers no interprocedural test (its kernels make no calls; `-ipa=coarse` changes nothing
+  there), so the case for the summaries rests on XSBench and CoMD.

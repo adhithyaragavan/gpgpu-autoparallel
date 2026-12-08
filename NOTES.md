@@ -4956,3 +4956,42 @@ min of 3). Differences between variants below about 10 % on one kernel are not e
 Also: `eval/run_all.sh` runs the occupancy runtime checks (all-cpu and gated with
 `tests/Inputs/occupancy.json`, as CI does). The static ablation table (`coverage.md`) gains the
 `gpu-occupancy=off` row: same SAFE/GPU counts as default (54/45), guard text differs in 8 kernels.
+
+## 2026-12-08: Phase 4 writing: abstract, extended abstract, figures (`docs/poster/`)
+
+ISC 2027 research poster call (isc-hpc.com/submissions/research-poster, read 2026-12-08): title,
+authors, abstract (250 words max), extended abstract (1000 words max), topic area, **and a one-page
+draft poster PDF (10 MB max)**, all by Jan 20; single-blind, 3+ reviewers, criteria originality,
+significance, quality, clarity; A0 portrait; one author presents in person. The call does not say
+whether references or figures count toward the 1000 words, or give a template, so the texts stay
+under the limits with references included and with hyphenated words split.
+
+New: `docs/poster/abstract.md` (236 words), `extended_abstract.md` (962; 997 split),
+`sources.md` (every number -> its committed file, claims deliberately not made),
+`figures.py` -> `figures/{apps,t4,correctness}.{svg,png}` (read from the committed CSVs; the
+correctness rate is summarize.py's wrong / (wrong + correct), asserted equal to its table).
+
+**Review (fact-check agent, 26 findings).** Fixed in the texts:
+- Archer ran at 4 threads (exact outputs at 2/8/16), on MEDIUM with CPU pragmas only; P05's rows
+  are from tool 284222f (not re-run since).
+- CoMD always runs `-whole-program` (7/15 needs it and -fp-reductions; without either 2/15); LJ's
+  0.89-0.91 is with -fp-reductions.
+- Exact hex-float checks are PolyBench only (XSBench: checksum; CoMD: energies to 1e-9).
+- T4: offloading everything beats P05 by > 10 % on 11 kernels, including 2mm and 3mm, the only
+  kernels P05 sends to the GPU; P05's 1.40x is mostly host threads (1.34x without 2mm/3mm). The
+  texts now say the model is too cautious on the T4. Worst naive loss is 74x (durbin 0.014x), not
+  100x.
+- The occupancy term only moves heat-3d, and it and other terms (strided, symbolic trips) were added
+  after PolyBench runs exposed errors: stated as a limitation, occupancy ablation dropped.
+- Hoisting has no measured T4 benefit (hoist-off 1.40x): dropped from the approach text.
+- Related work: Par4All/PIPS (interprocedural, GPU code) now cited; PPCG "does not analyse calls"
+  (only Polly-ACC is sourced for inlining). What P05 adds over PIPS stays unclaimed until its paper
+  is read ([verify]).
+- No direction vectors: the tests decide per loop whether two iterations touch the same element.
+- Soundness wording: "assumes C's aliasing and overflow rules"; "otherwise the loop stays
+  sequential"; visible-caller proofs need static functions or -whole-program.
+- iter-locals-off range is 0.16-0.34 (opt1 included); symbolic-trips "more than halves".
+- XSBench: "4 of the expert's 5 `parallel for` loops" (the task sort is out of scope).
+Not fixed (open): no T4 all-cpu baseline exists, so a reviewer can ask whether threading every
+SAFE loop on the T4 host does as well as P05; candidate for the next Kaggle run. The M4 headline
+(2.08x) is the 2026-11-20 tool, the only run with Polly; the current tool measured 2.24x.
