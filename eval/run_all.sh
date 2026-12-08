@@ -48,6 +48,9 @@ RUNS=${RUNS:-5} EXTRA=tests/Inputs/crosstu_other.c scripts/check_parallel.sh tes
 RUNS=${RUNS:-5} P05_FLAGS=-whole-program scripts/check_parallel.sh tests/allocs.c eval/runtime/allocs_main.c
 RUNS=${RUNS:-5} POLICY=gated P05_FLAGS=-machine=tests/Inputs/strided.json \
   scripts/check_parallel.sh tests/strided.c eval/runtime/strided_main.c
+RUNS=${RUNS:-5} scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
+RUNS=${RUNS:-5} POLICY=gated P05_FLAGS=-machine=tests/Inputs/occupancy.json \
+  scripts/check_parallel.sh tests/occupancy.c eval/runtime/occupancy_main.c
 python3 scripts/check_hints.py tests/*.c benchmarks/*.c -- "${SYSROOT[@]}"
 python3 eval/fuzz/fuzz.py --files 15
 

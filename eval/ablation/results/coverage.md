@@ -54,3 +54,4 @@ Decision flags (never change SAFE), on the CPU machine (m4.json) and the GPU mac
 | hoist-checks=off | t4 | 54/39 | 33/147 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |
 | hoist-macros=off | t4 | 54/40 | 8/86 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |
 | policy=naive,hoist=off | t4 | 53/47 | 0/86 | 5/3 | 0/0 | 26/10 | 0/0 | 30/10 | 0/0 |
+| gpu-occupancy=off | t4 | 54/45 | 8/88 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |

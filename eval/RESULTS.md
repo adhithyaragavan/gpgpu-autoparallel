@@ -94,9 +94,9 @@ Source: `eval/ablation/results/ablation-t4-1.csv` (one Kaggle session, 2026-12-0
 | p05-branches-off | 1.34x | 16 | 4 | 30 | 13 | ludcmp 2.42e-09 | 2 |
 | p05-checks-off | 1.31x | 14 | 3 | 30 | 17 | ludcmp 2.42e-09 | 0 |
 
-### T4 ablations (current tool, with naive and the hoisting switches)
+### T4 ablations, run 2 (notebook 5660e2b: before the occupancy term)
 
-Source: `eval/ablation/results/ablation-t4.csv`
+Source: `eval/ablation/results/ablation-t4-2.csv` (2026-12-06). heat-3d's 0.20x is the hoisted region over run-time checks sending 118-iteration loops to the GPU, which the occupancy term fixes (NOTES.md 2026-12-06).
 
 | variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | rewrite differs from p05 | not exact | GPU launches > 0 |
 |---|---|---|---|---|---|---|---|
@@ -111,6 +111,25 @@ Source: `eval/ablation/results/ablation-t4.csv`
 | p05-checks-off | 1.30x | 13 | 4 | 30 | 20 | ludcmp 2.42e-09 | 0 |
 | p05-hoist-checks-off | 1.41x | 16 | 4 | 30 | 14 | ludcmp 2.42e-09 | 2 |
 | p05-hoist-off | 1.41x | 15 | 4 | 30 | 14 | ludcmp 2.42e-09 | 2 |
+
+### T4 ablations (current tool: naive, the hoisting switches, occupancy)
+
+Source: `eval/ablation/results/ablation-t4.csv` (2026-12-08, machine/kaggle-t4.json with saturation_iterations 3158)
+
+| variant | geomean vs seq | faster (>= 1.1x) | slower (<= 0.9x) | kernels | rewrite differs from p05 | not exact | GPU launches > 0 |
+|---|---|---|---|---|---|---|---|
+| p05 | 1.40x | 16 | 3 | 30 | - | ludcmp 2.42e-09 | 2 |
+| p05-naive | 0.91x | 16 | 10 | 30 | 30 | ludcmp 5.42e-09, symm 2.21e-16 | 29 |
+| p05-builtin | 1.36x | 18 | 4 | 30 | 30 | ludcmp 2.42e-09 | 3 |
+| p05-symbolic-off | 1.24x | 15 | 8 | 30 | 28 | ludcmp 2.42e-09 | 0 |
+| p05-fixed-off | 1.38x | 16 | 4 | 30 | 7 | ludcmp 2.42e-09 | 2 |
+| p05-strided-off | 1.28x | 16 | 5 | 30 | 15 | ludcmp 2.42e-09 | 0 |
+| p05-maps-bound | 1.29x | 16 | 7 | 30 | 29 | ludcmp 2.42e-09 | 0 |
+| p05-branches-off | 1.33x | 16 | 3 | 30 | 13 | ludcmp 2.42e-09 | 2 |
+| p05-checks-off | 1.31x | 14 | 3 | 30 | 20 | ludcmp 2.42e-09 | 0 |
+| p05-hoist-checks-off | 1.41x | 16 | 3 | 30 | 14 | ludcmp 2.42e-09 | 2 |
+| p05-hoist-off | 1.40x | 16 | 3 | 30 | 14 | ludcmp 2.42e-09 | 2 |
+| p05-occupancy-off | 1.28x | 15 | 6 | 30 | 27 | ludcmp 2.42e-09 | 3 |
 
 ## 3. Applications vs the expert OpenMP (Phase 3.2)
 
@@ -221,6 +240,7 @@ Decision flags (never change SAFE), on the CPU machine (m4.json) and the GPU mac
 | hoist-checks=off | t4 | 54/39 | 33/147 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |
 | hoist-macros=off | t4 | 54/40 | 8/86 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |
 | policy=naive,hoist=off | t4 | 53/47 | 0/86 | 5/3 | 0/0 | 26/10 | 0/0 | 30/10 | 0/0 |
+| gpu-occupancy=off | t4 | 54/45 | 8/88 | 5/0 | 0/0 | 13/0 | 0/0 | 16/0 | 0/0 |
 
 ## 5. Ablations, M4 timing (Phase 3.3)
 
@@ -349,17 +369,17 @@ Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log 
 
 Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log bytes/iter <= 3.7 then (if SAFE loops <= 2.5 then (sequential) else (parallel)) else (parallel)
 
-### t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 18)
+### t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 19)
 
 | decision maker | right | wrong | regret (geomean) | worst | speedup vs seq (geomean) |
 |---|---|---|---|---|---|
-| analytic (calibrated) | 13 | 17 | 1.17 | heat-3d 5.13 | 1.30x |
-| analytic (built-in model) | 16 | 14 | 1.13 | heat-3d 5.12 | 1.35x |
-| always sequential | 15 | 15 | 1.52 | mvt 4.49 | 1.00x |
-| always parallel | 20 | 10 | 1.67 | durbin 68.82 | 0.91x |
-| learned, LOOCV (ours) | 25 | 5 | 1.18 | heat-3d 4.99 | 1.28x |
+| analytic (calibrated) | 16 | 14 | 1.09 | mvt 2.46 | 1.40x |
+| analytic (built-in model) | 16 | 14 | 1.12 | heat-3d 5.37 | 1.36x |
+| always sequential | 14 | 16 | 1.52 | mvt 4.57 | 1.00x |
+| always parallel | 20 | 10 | 1.68 | durbin 73.51 | 0.91x |
+| learned, LOOCV (ours) | 26 | 4 | 1.12 | fdtd-2d 4.44 | 1.36x |
 
-Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.65 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
+Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.63 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
 
 ### Setup cost on a new machine
 

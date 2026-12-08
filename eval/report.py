@@ -134,10 +134,17 @@ def main():
               "gated P05 with one flag changed, over all kernels: a kernel whose rewrite "
               "is the same as p05's takes p05's run (`same` rows).", "",
               pb_t4(abl1), ""]
+    abl2 = p("ablation", "results", "ablation-t4-2.csv")
+    if os.path.exists(abl2):
+        S += ["### T4 ablations, run 2 (notebook 5660e2b: before the occupancy term)", "",
+              f"Source: `{rel(abl2)}` (2026-12-06). heat-3d's 0.20x is the hoisted region "
+              "over run-time checks sending 118-iteration loops to the GPU, which the "
+              "occupancy term fixes (NOTES.md 2026-12-06).", "", pb_t4(abl2), ""]
     abl = p("ablation", "results", "ablation-t4.csv")
     if os.path.exists(abl):
-        S += ["### T4 ablations (current tool, with naive and the hoisting switches)", "",
-              f"Source: `{rel(abl)}`", "", pb_t4(abl), ""]
+        S += ["### T4 ablations (current tool: naive, the hoisting switches, occupancy)", "",
+              f"Source: `{rel(abl)}` (2026-12-08, machine/kaggle-t4.json with "
+              "saturation_iterations 3158)", "", pb_t4(abl), ""]
     else:
         S += ["T4 ablations with the current tool: not run yet "
               f"(`eval/colab/ablation_t4.ipynb`, its CSV goes to `{rel(abl)}`).", ""]

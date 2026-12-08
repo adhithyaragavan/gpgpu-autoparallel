@@ -26,17 +26,17 @@ Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log 
 
 Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log bytes/iter <= 3.7 then (if SAFE loops <= 2.5 then (sequential) else (parallel)) else (parallel)
 
-## t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 18)
+## t4 (ablation-t4.csv), 4 threads (30 kernels; parallel fastest on 19)
 
 | decision maker | right | wrong | regret (geomean) | worst | speedup vs seq (geomean) |
 |---|---|---|---|---|---|
-| analytic (calibrated) | 13 | 17 | 1.17 | heat-3d 5.13 | 1.30x |
-| analytic (built-in model) | 16 | 14 | 1.13 | heat-3d 5.12 | 1.35x |
-| always sequential | 15 | 15 | 1.52 | mvt 4.49 | 1.00x |
-| always parallel | 20 | 10 | 1.67 | durbin 68.82 | 0.91x |
-| learned, LOOCV (ours) | 25 | 5 | 1.18 | heat-3d 4.99 | 1.28x |
+| analytic (calibrated) | 16 | 14 | 1.09 | mvt 2.46 | 1.40x |
+| analytic (built-in model) | 16 | 14 | 1.12 | heat-3d 5.37 | 1.36x |
+| always sequential | 14 | 16 | 1.52 | mvt 4.57 | 1.00x |
+| always parallel | 20 | 10 | 1.68 | durbin 73.51 | 0.91x |
+| learned, LOOCV (ours) | 26 | 4 | 1.12 | fdtd-2d 4.44 | 1.36x |
 
-Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.65 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
+Learned tree on all 30 kernels (for reading only; the table uses LOOCV): if log seq time <= -1.63 then (sequential) else (if share SAFE <= 0.829 then (parallel) else (sequential))
 
 ## Setup cost on a new machine
 

@@ -4918,3 +4918,41 @@ the LARGE sizes, occupancy on vs off with this file (scratch script, not committ
 
 Notebooks regenerated with this file: `ablation_t4.ipynb` (13 variants, adds `occupancy-off`;
 about 5 more minutes on the run's 1.1 h) and `polybench_t4.ipynb`. lit 50/50.
+
+## 2026-12-08: third T4 ablation run (occupancy term on the T4)
+
+`eval/ablation/results/ablation-t4.csv` (Kaggle, notebook from 112c87c, S = 3158; the
+previous run moved to `ablation-t4-2.csv`, shown as run 2 in RESULTS.md). All rows ok; correctness as
+before (ludcmp differs at 2.4e-9 in every variant, the known nvc reassociation; symm naive within
+tolerance).
+
+**The prediction held.**
+- heat-3d: gated 0.20x with 1000 GPU launches -> 2.17x with 0 launches. `occupancy-off` reproduces
+  0.19x with 1000 launches.
+- The other 29 kernels keep their GPU launch counts: 2mm 2, 3mm 3, the rest 0.
+- Gated geomean over the 30 kernels: 1.30x -> 1.40x. hoist-checks-off is 1.41x and hoist-off
+  1.40x, so hoisting over run-time checks no longer costs anything. It also wins nothing on the
+  T4 at LARGE: the regions it builds stay on the host.
+- Every variant that keeps the term gains the heat-3d fix (fixed-off 1.27 -> 1.38x, strided-off
+  1.19 -> 1.28x); occupancy-off is 1.28x.
+
+| variant | run 2 | run 3 |
+|---|---|---|
+| p05 (gated) | 1.30x | 1.40x |
+| occupancy-off | - | 1.28x |
+| hoist-checks-off | 1.41x | 1.41x |
+| hoist-off | 1.41x | 1.40x |
+| builtin | 1.35x | 1.36x |
+| naive | 0.91x | 0.91x |
+
+**Decision accuracy** (accuracy.py, T4 setup): calibrated analytic 13 -> 16 right, regret 1.17 ->
+1.09, worst kernel heat-3d 5.13 -> mvt 2.46. It now beats the built-in model (1.40x vs 1.36x),
+which it did not in run 2. The learned tree (LOOCV) is 26/4 right at 1.36x.
+
+**Noise.** Kernels whose decisions are the same in runs 2 and 3 moved by up to about 12 %
+(correlation 1.82 -> 1.61x, atax 0.96 -> 0.86x, syr2k 2.42 -> 2.68x; one Kaggle session each,
+min of 3). Differences between variants below about 10 % on one kernel are not evidence.
+
+Also: `eval/run_all.sh` runs the occupancy runtime checks (all-cpu and gated with
+`tests/Inputs/occupancy.json`, as CI does). The static ablation table (`coverage.md`) gains the
+`gpu-occupancy=off` row: same SAFE/GPU counts as default (54/45), guard text differs in 8 kernels.
