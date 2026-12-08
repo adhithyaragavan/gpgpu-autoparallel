@@ -1,0 +1,10 @@
+6:3  RW axpy1(): y[0] : [i] of 'y'
+     R  axpy1(): x[0] : [i] of 'x'
+     safety : SAFE
+     alias  : 'y' and 'x' may overlap:
+              checked at run time
+     -> CPU_PARALLEL if (n >= 2048):
+        0.083 flop/byte, GPU never pays
+11:3 W  shift1(): y[1] : [i + 1] of 'y'
+     R  shift1(): y[0] : [i] of 'y'
+     safety : UNSAFE (1 iteration apart)

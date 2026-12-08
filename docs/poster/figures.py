@@ -53,10 +53,10 @@ def style(ax):
 
 def save(fig, name):
     os.makedirs(OUT, exist_ok=True)
-    for ext in ("svg", "png"):
+    for ext in ("svg", "png", "pdf"):
         fig.savefig(os.path.join(OUT, f"{name}.{ext}"), facecolor=SURFACE)
     plt.close(fig)
-    print("wrote", os.path.relpath(os.path.join(OUT, name + ".{svg,png}"), ROOT))
+    print("wrote", os.path.relpath(os.path.join(OUT, name + ".{svg,png,pdf}"), ROOT))
 
 
 def dot_legend(ax, labels_colors, **kw):
@@ -87,7 +87,7 @@ def apps():
                       if (c, "expert", th) in t and (c, variant, th) in t}
             items.append((f"{title}  {c}", ratios))
 
-    fig, ax = plt.subplots(figsize=(7.2, 0.42 * len(items) + 1.3), dpi=200)
+    fig, ax = plt.subplots(figsize=(7.2, 0.34 * len(items) + 1.2), dpi=200)
     style(ax)
     n = len(items)
     for k, (label, ratios) in enumerate(items):
@@ -128,7 +128,7 @@ def t4():
     ks = sorted(sp, key=lambda k: sp[k][1])  # by offload-everything speedup
     geo = [math.exp(sum(math.log(sp[k][i]) for k in ks) / len(ks)) for i in (0, 1)]
 
-    fig, ax = plt.subplots(figsize=(7.2, 0.27 * len(ks) + 1.4), dpi=200)
+    fig, ax = plt.subplots(figsize=(7.2, 0.16 * len(ks) + 1.3), dpi=200)
     style(ax)
     ax.set_xscale("log")
     n = len(ks)
@@ -142,7 +142,7 @@ def t4():
                 markeredgewidth=1.5, zorder=4)
     ax.axvline(1.0, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)), zorder=0)
     ax.set_yticks(range(n))
-    ax.set_yticklabels(list(reversed(ks)), fontsize=8.5)
+    ax.set_yticklabels(list(reversed(ks)), fontsize=8)
     ticks = [0.01, 0.03, 0.1, 0.3, 1, 3]
     ax.set_xticks(ticks)
     ax.set_xticklabels([f"{x:g}x" for x in ticks])
@@ -178,7 +178,7 @@ def correctness():
         # through a nested group, fp-sensitive or not compiling are outside it.
         got[c[0]] = (float(m.group(1)), float(m.group(1)) + float(c[ci]), int(m.group(2)))
     tools = [(f[:-len(".archer.csv")], label) for f, label in names]
-    fig, ax = plt.subplots(figsize=(7.2, 2.7), dpi=200)
+    fig, ax = plt.subplots(figsize=(7.2, 2.3), dpi=200)
     style(ax)
     n = len(tools)
     for j, (tool, label) in enumerate(tools):

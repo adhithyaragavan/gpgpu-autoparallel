@@ -29,7 +29,16 @@ either way.
 ## Figures
 
 `python3 docs/poster/figures.py` (needs matplotlib) draws `figures/apps`, `figures/t4` and
-`figures/correctness` (.svg, .png) from the same committed files.
+`figures/correctness` (.svg, .png, .pdf) from the same committed files.
+
+## Draft poster
+
+`cd docs/poster && tectonic poster.tex` (Tectonic: `brew install tectonic`) -> `poster.pdf`, A0
+portrait (841 x 1189 mm). The code panel's listings are in `listings/`, cut from
+`example/report-kaggle-t4.txt` and `example/example.omp.c` (made by
+`build/p05tool -rewrite -machine=machine/kaggle-t4.json example.c`); the emitted guard is abridged
+to `<y, x apart>`. AUTHOR NAME / AFFILIATION / EMAIL are placeholders. The comparison table's
+dagger cells are the [verify] items of `docs/related_work.md`.
 
 ## References
 

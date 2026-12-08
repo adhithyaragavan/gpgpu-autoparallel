@@ -1,0 +1,223 @@
+% ISC 2027 research poster (A0 portrait). Build: cd docs/poster && tectonic poster.tex
+% Numbers: docs/poster/sources.md. Figures: python3 docs/poster/figures.py.
+\documentclass[25pt, a0paper, portrait, margin=0mm, innermargin=14mm, blockverticalspace=8mm,
+  colspace=14mm, subcolspace=0mm]{tikzposter}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{qrcode}
+\usepackage{amssymb}
+\usetikzlibrary{positioning, arrows.meta, fit, calc}
+
+% Palette: dataviz reference slots (blue, orange) + text inks, as in figures.py.
+\definecolor{pblue}{HTML}{257DE0}
+\definecolor{porange}{HTML}{F47230}
+\definecolor{ink}{HTML}{191919}
+\definecolor{ink2}{HTML}{666666}
+\definecolor{rule}{HTML}{CCCCCC}
+\definecolor{soft}{HTML}{F3F7FD}
+
+\definecolorstyle{p05}{
+  \colorlet{colorOne}{pblue}\colorlet{colorTwo}{white}\colorlet{colorThree}{ink}
+}{
+  \colorlet{backgroundcolor}{white}
+  \colorlet{framecolor}{white}
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{pblue}
+  \colorlet{blocktitlebgcolor}{white}
+  \colorlet{blocktitlefgcolor}{pblue}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{ink}
+  \colorlet{innerblocktitlebgcolor}{white}
+  \colorlet{innerblocktitlefgcolor}{ink}
+  \colorlet{innerblockbodybgcolor}{soft}
+  \colorlet{innerblockbodyfgcolor}{ink}
+  \colorlet{notefgcolor}{ink}\colorlet{notebgcolor}{soft}\colorlet{noteframecolor}{pblue}
+}
+\usetheme{Default}
+\usecolorstyle{p05}
+\useblockstyle[titleleft, roundedcorners=0, linewidth=0pt, titleinnersep=6mm, bodyinnersep=6mm,
+  titlewidthscale=1]{Default}
+\usetitlestyle[roundedcorners=0, linewidth=0pt, titletotopverticalspace=0mm,
+  titletoblockverticalspace=10mm, innersep=14mm]{Filled}
+\makeatletter
+\settitle{%
+  \begin{minipage}{62cm}\raggedright\color{white}
+    {\bfseries\fontsize{66}{80}\selectfont \postertitle\par}\vspace{8mm}
+    {\fontsize{36}{44}\selectfont \@author\par}\vspace{3mm}
+    {\fontsize{30}{36}\selectfont \@institute\par}
+  \end{minipage}\hfill
+  \begin{minipage}{14cm}\raggedleft
+    \colorbox{white}{\usebox{\qrbox}}\par
+    \vspace{2mm}{\color{white}\fontsize{22}{26}\selectfont code, data, scripts}
+  \end{minipage}}
+\makeatother
+
+\lstset{basicstyle=\ttfamily\fontsize{19}{23}\selectfont, columns=fullflexible, keepspaces=true,
+  commentstyle=\color{ink2}\itshape, keywordstyle=\color{ink}\bfseries, language=C,
+  escapeinside={(*}{*)}, showstringspaces=false, aboveskip=2mm, belowskip=2mm}
+
+\newcommand{\hl}[1]{\textcolor{pblue}{\bfseries #1}}
+\newcommand{\figcap}[1]{\par\vspace{2mm}{\color{ink2}\fontsize{21}{26}\selectfont #1\par}}
+
+% \title wraps its text in \scalebox (no line breaks), so the title layout uses \postertitle.
+\newcommand{\postertitle}{Interprocedural Automatic Parallelization of Unmodified C for CPUs and
+  GPUs, with a Calibrated Three-Way Offload Decision}
+\title{P05}
+\author{AUTHOR NAME}
+\institute{AFFILIATION \quad\textbullet\quad EMAIL}
+
+\newsavebox{\qrbox}
+\tikzposterlatexaffectionproofoff
+\begin{document}
+\sbox{\qrbox}{\qrcode[height=13cm]{https://github.com/adhithyaragavan/gpgpu-autoparallel}}
+\maketitle
+
+\begin{columns}
+\column{0.5}
+
+\block{The problem}{
+For every loop of a C program, someone has to \hl{prove its iterations independent}, also through the
+functions it calls, and decide whether \hl{GPU offload, CPU threads or neither} pays off on this
+machine. Existing tools cover parts of this.
+
+\vspace{6mm}
+{\fontsize{21}{26}\selectfont
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & finds loops & across calls & GPU & priced choice & output \\
+\midrule
+Cetus, AutoPar, iPat/OMP & \checkmark & partly$^\dagger$ & -- & -- & OpenMP \\
+Par4All / PIPS & \checkmark & \checkmark & \checkmark & ?$^\dagger$ & CUDA, OpenCL \\
+PPCG, Polly-ACC & SCoPs & -- / inlining & \checkmark & -- / heuristic$^\dagger$ & CUDA, binary \\
+OpenMP Advisor, COMPOFF & -- & -- & \checkmark & ML, trained on target & OpenMP \\
+LLMs (OMPar, \dots) & \checkmark & -- & mostly -- & -- & OpenMP, no guarantee \\
+\midrule
+\textbf{P05 (this work)} & \checkmark & \textbf{summaries} & \checkmark & \textbf{analytic, calibrated} &
+  \textbf{OpenMP} \\
+\bottomrule
+\end{tabular}\par
+\vspace{2mm}{\color{ink2}$^\dagger$ from the papers' abstracts; being confirmed against the full papers.}}
+}
+
+\block{How P05 works}{
+\begin{tikzpicture}[
+  box/.style={draw=pblue, line width=1.2mm, rounded corners=4mm, align=center, inner sep=6mm,
+    minimum height=4.2cm, text width=8.2cm, fill=white, font=\fontsize{22}{27}\selectfont},
+  key/.style={box, fill=soft},
+  arr/.style={-{Latex[length=9mm, width=9mm]}, line width=1.2mm, color=ink2}]
+  \node[box] (src) {unmodified\\ sequential C};
+  \node[key, right=2.2cm of src] (dep) {\textbf{dependence tests}\\ affine subscripts,\\ ZIV/SIV/GCD/Banerjee};
+  \node[key, right=2.2cm of dep] (cost) {\textbf{3-way cost model}\\ GPU / threads / seq\\ per loop};
+  \node[box, below=1.8cm of src] (sum) {\textbf{call-site-aware summaries}\\ callee accesses\\ per call};
+  \node[box, below=1.8cm of dep] (alias) {\textbf{aliasing}\\ proof, or run-time\\ overlap check};
+  \node[box, below=1.8cm of cost] (cal) {\textbf{microbenchmarks}\\ once per machine};
+  \node[box, below=1.8cm of alias, xshift=5.3cm, text width=12cm] (out) {\textbf{standard OpenMP source}\\
+    \texttt{target} + \texttt{map()} / \texttt{parallel for},\\ run-time guards in \texttt{if()}};
+  \draw[arr] (src) -- (dep);
+  \draw[arr] (dep) -- node[above=4mm, font=\fontsize{20}{24}\selectfont, color=ink2]{SAFE} (cost);
+  \draw[arr] (sum) -- (dep);
+  \draw[arr] (alias) -- (dep);
+  \draw[arr] (cal) -- (cost);
+  \draw[arr] (cost.south east) to[out=-60, in=0] (out.east);
+\end{tikzpicture}
+
+\vspace{6mm}
+\hl{Safety.} Verdicts are SAFE, UNSAFE or UNKNOWN; only SAFE loops are rewritten. Scalars are
+privatized, integer reductions recognized; FP reductions are opt-in. C's aliasing and overflow rules
+are assumed.
+
+\hl{Summaries.} Each function records the offsets it reads and writes through each pointer parameter
+and global, as affine functions of its parameters, built bottom-up over the call graph and substituted
+at every call. Callees from other input files are imported; recursive or unknown callees make a loop
+UNKNOWN.
+
+\hl{Aliasing.} Pointers are apart by distinct objects, element types, \texttt{restrict}, or the
+arguments of all visible callers; otherwise a run-time check joins the \texttt{if()} clause; otherwise
+the loop stays sequential.
+
+\hl{Decision.} Work and bytes per iteration, transfer of the mapped sections, launch and start-up,
+strided walks, GPU occupancy. Run-time trip counts become thresholds in
+\texttt{if(target:)} / \texttt{if(parallel:)}.
+}
+
+\block{What it does to a loop}{
+\begin{minipage}[t]{0.47\linewidth}
+\textbf{Input}
+\lstinputlisting{listings/input.c}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\linewidth}
+\textbf{P05's report} (excerpt, T4 model)
+\lstinputlisting[language={}]{listings/report.txt}
+\textbf{Output}
+\lstinputlisting{listings/output.c}
+\end{minipage}
+\figcap{On 2mm the T4 model chooses \texttt{target teams distribute parallel for} inside a
+\texttt{target data} region, with a host copy of each loop selected by the same run-time test.
+Real guards are long pointer comparisons; abridged here.}
+}
+
+\block{Limitations and next steps}{
+The cost model was developed on PolyBench itself, and it is too cautious on the T4. Coverage is limited
+by opaque library callees, indirect subscripts and rows of 2D arrays passed to helpers. Next:
+data-centre GPUs, more applications, a full paper.
+
+\vspace{4mm}
+{\color{ink2}\fontsize{18}{22}\selectfont
+Cetus: Dave et al., IEEE Computer 2009. AutoPar: Liao et al., IJPP 2010. iPat/OMP: Ishihara et al.,
+IEICE 2006. Par4All/PIPS: Amini et al., IMPACT 2011. PPCG: Verdoolaege et al., TACO 2013. Polly-ACC:
+Grosser, Hoefler, ICS 2016. OpenMP Advisor: Mishra et al., IWOMP 2023. COMPOFF: Mishra et al., IPDPSW
+2022. OMPar: Kadosh et al., 2024. Archer: Atzeni et al., IPDPS 2016. XSBench: Tramm et al., PHYSOR 2014.
+\par}
+}
+
+
+\column{0.5}
+
+\block{Correct: no wrong parallelization}{
+\includegraphics[width=\linewidth]{figures/correctness.pdf}
+\figcap{PolyBench/C kernels. P05 rewrites only loops it proved, so its zero is over its own loops;
+learned tools are judged on the loops they chose. gpt-oss-120b's errors are mostly shared inner
+counters that only the race detector exposed.}
+}
+
+\block{CPU: PolyBench/C on a 10-core Apple M4}{
+{\fontsize{26}{32}\selectfont
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+geomean over 30 kernels, 10 threads & \textbf{P05} & Polly & GCC autopar & every SAFE loop \\
+\midrule
+speedup over clang -O3 & \textbf{2.08x} & 2.62x & 0.98x & 1.37x \\
+output bit-identical to sequential & \textbf{30 / 30} & 25 / 30 & -- & 30 / 30 \\
+\bottomrule
+\end{tabular}}
+\figcap{P05's per-loop choice is within 10\% of the better of ``sequential'' and ``every SAFE loop
+parallel'' on 27 of 30 kernels. LARGE inputs; tool of 2026-11-20, the run that includes Polly.}
+}
+
+\block{GPU: a Tesla T4 node (4 vCPUs)}{
+\includegraphics[width=\linewidth]{figures/t4.pdf}
+\figcap{Offloading every SAFE loop loses up to 74x (durbin). P05 avoids those losses but offloads only
+2mm and 3mm, and offloading everything is faster on 11 kernels: \hl{the model is too cautious with the
+GPU}, and most of P05's gain here is host threads.}
+}
+
+\block{Applications vs expert OpenMP}{
+\includegraphics[width=\linewidth]{figures/apps.pdf}
+\figcap{Expert pragmas stripped, P05 run, compared with the expert's version. XSBench: 4 of the
+expert's 5 \texttt{parallel for} loops (opt1 also times the expert's task-parallel sort). CoMD: 7 of
+15 (whole program, FP reductions; EAM's force loops missed).}
+
+\vspace{4mm}
+\hl{Ablations.} Replacing the summaries with whole-function side-effect flags loses \textbf{all four}
+XSBench expert loops; with every application rule off, matched loops fall 4$\to$0 (XSBench) and
+7$\to$2 (CoMD). Pricing inner loops of unknown trip count as one iteration more than halves the M4
+geomean (2.24x$\to$1.05x).
+}
+
+\end{columns}
+\end{document}

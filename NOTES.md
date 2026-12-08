@@ -4995,3 +4995,22 @@ correctness rate is summarize.py's wrong / (wrong + correct), asserted equal to 
 Not fixed (open): no T4 all-cpu baseline exists, so a reviewer can ask whether threading every
 SAFE loop on the T4 host does as well as P05; candidate for the next Kaggle run. The M4 headline
 (2.08x) is the 2026-11-20 tool, the only run with Polly; the current tool measured 2.24x.
+
+**Found while building the poster example (open, not fixed):**
+- Row arguments of 2D arrays are not substituted: `dot(A[i], ...)` and `dot(&A[i][0], ...)` with
+  `double A[N][N]` give "argument is not a named pointer or array plus an offset" (UNKNOWN). The
+  linearized form `dot(&A[i * N], ...)` with `double A[N * N]` works. Passing rows to helpers is a
+  common C idiom; a coverage gap for the paper.
+- A callee's own loop over a parameter is priced as one iteration: `dot(a, b, m)` with
+  `for (k < m)` called with `m = N = 2048` priced 16384 ops per outer iteration (body 10240,
+  callees 6144) where the real work is ~8.4M flops, so the T4 model called the loop
+  "transfer-bound" and chose the CPU. -symbolic-trips covers inner loops of the nest, not loops
+  inside callees. Affects decisions (not safety) on application code with compute in helpers.
+
+**Draft poster** (`docs/poster/poster.tex`, LaTeX by the user's choice; tikzposter, built with
+Tectonic -> `poster.pdf`, A0 portrait = the call's 2384 x 3370 px at 72 dpi). Two columns: problem +
+comparison table (unverified cells daggered), pipeline diagram, a real report/rewrite of a small
+example (`docs/poster/example/`; guard abridged), limitations | correctness, M4 table, T4 figure,
+applications figure + ablations. tikzposter's `\title` wraps text in `\scalebox` (no line breaks),
+so the layout uses its own `\postertitle`; the QR code (repo URL) is pre-rendered into a box because
+`\qrcode` inside the title node breaks. Placeholders: author, affiliation, email.

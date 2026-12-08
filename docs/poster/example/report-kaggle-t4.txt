@@ -1,0 +1,64 @@
+Analyzed 2 loop(s).
+machine: kaggle-t4 (../../../machine/kaggle-t4.json)
+
+startup costs (runtime 300.811 us, device 295385.181 us) not priced: no main() in this file, so how many constructs share them can't be seen
+
+/Users/adhithyaragavan/p05-project/docs/poster/example/example.c:6:3
+  kind       : VARIABLE_BOUND
+  induction  : i
+  start      : 0
+  bound      : < n  (parameter)
+  step       : +1
+  trip count : <not statically known>
+  nest       : depth 0, 0 child loop(s)
+  nest ivs   : i
+  callees    : axpy1
+
+  call chains (beyond the loop body's direct callees):
+    axpy1 reaches 0 function(s), max depth 0: <nothing> (leaf)
+
+  accesses   : 2 (2 affine)
+    RW axpy1(): y[0] : [i] of 'y'
+    R axpy1(): x[0] : [i] of 'x'
+  safety     : SAFE
+  deps       : 1 pair(s), 1 independent (1 SIV)
+  alias      : 'y' and 'x' may overlap: checked at run time
+  alias guard: ((__INTPTR_TYPE__)y + 8 * (((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)x + 0 || (__INTPTR_TYPE__)x + 8 * (((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)y + 0)
+
+  profitability : CPU_PARALLEL if (n >= 2048)
+    - ops/iteration: 2 (body 0, callees 2)
+    - data/iteration: 24 B across 2 region(s): y (map(tofrom: y[0:n]), 8 B/elem), x (map(to: x[0:n]), 8 B/elem)
+    - map guard: n >= 1
+    - intensity: 0.083 flop/byte  (this machine's break-even: 11.918 flop/byte)
+    - trip count symbolic (bound: n); per-element rate gpu=0.005 us/iter, cpu=0.001 us/iter, seq=0.002 us/iter, fixed overhead launch=9.747 us vs thread-start=1.984 us
+    - cpu-vs-seq: threading pays off when (n >= 2048); crossover n* = 2007.907, rounded up to a power of two
+    - -> CPU_PARALLEL if (n >= 2048): GPU's per-element cost never falls below the host's, so no n makes offload pay off, and threading beats sequential above that guard
+
+/Users/adhithyaragavan/p05-project/docs/poster/example/example.c:11:3
+  kind       : VARIABLE_BOUND
+  induction  : i
+  start      : 0
+  bound      : < n - 1
+  step       : +1
+  trip count : <not statically known>
+  nest       : depth 0, 0 child loop(s)
+  nest ivs   : i
+  callees    : shift1
+
+  call chains (beyond the loop body's direct callees):
+    shift1 reaches 0 function(s), max depth 0: <nothing> (leaf)
+
+  accesses   : 2 (2 affine)
+    W shift1(): y[1] : [i + 1] of 'y'
+    R shift1(): y[0] : [i] of 'y'
+  safety     : UNSAFE
+    - W shift1(): y[1] and R shift1(): y[0]: the same element is touched 1 iteration(s) apart
+  rejected   : array-dependence
+  deps       : 2 pair(s), 1 independent (1 SIV)
+
+  profitability : SEQUENTIAL
+    - not evaluated: safety verdict is UNSAFE; profitability requires SAFE
+
+rewrite: 0 GPU-offload loop(s), 1 CPU-threaded loop(s) annotated
+  line 6: #pragma omp parallel for if(parallel: (n >= 2048) && ((__INTPTR_TYPE__)y + 8 * (((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)x + 0 || (__INTPTR_TYPE__)x + 8 * (((__INTPTR_TYPE__)n - 1) + 1) <= (__INTPTR_TYPE__)y + 0))
+rewrite: wrote /Users/adhithyaragavan/p05-project/docs/poster/example/example.omp.c
