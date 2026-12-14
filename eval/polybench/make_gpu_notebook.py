@@ -11,6 +11,9 @@
     python3 eval/polybench/make_gpu_notebook.py --ablation
                        # eval/colab/ablation_t4.ipynb: gated P05 against P05
                        # with one decision flag changed (Phase 3.3), see ABLATIONS
+    python3 eval/polybench/make_gpu_notebook.py --baseline
+                       # eval/colab/baseline_t4.ipynb: gated P05 against
+                       # -policy all-cpu and naive in one session (Phase 4), see BASELINES
 
 Runs p05tool on every kernel with -machine (default machine/kaggle-t4.json), gated and
 -policy naive, and embeds the rewrites and gpu_run.py in the notebook (the
@@ -39,6 +42,7 @@ MACHINE = os.path.join(REPO, "machine", "kaggle-t4.json")
 OUT = os.path.join(REPO, "eval", "colab", "polybench_t4.ipynb")
 DIAG_OUT = os.path.join(REPO, "eval", "colab", "fp_diag.ipynb")
 ABL_OUT = os.path.join(REPO, "eval", "colab", "ablation_t4.ipynb")
+BASE_OUT = os.path.join(REPO, "eval", "colab", "baseline_t4.ipynb")
 # Phase 3.3: rewrite set -> flags in place of / besides -machine (None: no
 # -machine, the built-in model, GPU included). naive is here too, so one
 # session has every strategy eval/decisions/accuracy.py compares (the sixth
@@ -62,6 +66,14 @@ ABLATIONS = {
     "hoist-off": ["-hoist=off"],
     # Phase 3.3: no occupancy term (every GPU loop fills the device).
     "occupancy-off": ["-gpu-occupancy=off"],
+}
+# Phase 4: the baselines a reviewer asks for, in one session (Kaggle noise is
+# ~12 % per kernel across sessions): threading every loop P05 proves safe on
+# the T4's host (all-cpu: does the cost model's GPU/CPU choice add anything
+# over plain host threads?) and offloading every loop it can (naive).
+BASELINES = {
+    "naive": ["-policy", "naive"],
+    "all-cpu": ["-policy", "all-cpu"],
 }
 DIAG_KERNELS = ("ludcmp", "lu")
 FETCH = os.path.join(REPO, "eval", "llm_baseline", "fetch_polybench.sh")
@@ -131,6 +143,8 @@ def main():
                     help="write fp_diag.ipynb (ludcmp/lu floating-point diagnosis) instead")
     ap.add_argument("--ablation", action="store_true",
                     help="write ablation_t4.ipynb (gated against one flag changed) instead")
+    ap.add_argument("--baseline", action="store_true",
+                    help="write baseline_t4.ipynb (gated against all-cpu and naive) instead")
     ap.add_argument("--machine", default=MACHINE,
                     help="the -machine file: the host the notebook will run on")
     args = ap.parse_args()
@@ -141,7 +155,10 @@ def main():
     commit = re.search(r"^COMMIT=(\S+)", fetch, re.M).group(1)
     tool_rev = subprocess.run(["git", "-C", REPO, "rev-parse", "--short", "HEAD"],
                               capture_output=True, text=True).stdout.strip()
-    files = rewrites(args.dataset, args.machine, ABLATIONS if args.ablation else None)
+    if args.ablation and args.baseline:
+        sys.exit("--ablation and --baseline write different notebooks: pick one")
+    sets = ABLATIONS if args.ablation else BASELINES if args.baseline else None
+    files = rewrites(args.dataset, args.machine, sets)
     model = json.load(open(args.machine))
     mname, mthreads = model.get("name", "?"), int(model.get("raw", {}).get("threads", 0))
     if args.dump_to:
@@ -307,18 +324,43 @@ done
 print('===== copy everything below this line back to Claude =====')
 print(open(os.path.join(os.environ['P05_ROOT'], 'diag.txt')).read())
 """)
-    if args.ablation:
-        # Same setup cells; gated P05 against each ablation set, only where
-        # the rewrite differs (gpu_run.py --extra marks the rest "same").
-        out = ABL_OUT
-        names = list(ABLATIONS)
+    if sets is not None:
+        # Same setup cells; gated P05 against each ablation (or baseline)
+        # set, only where the rewrite differs (gpu_run.py --extra marks the
+        # rest "same").
+        out, csvname = (ABL_OUT, "ablation-t4.csv") if args.ablation else (BASE_OUT, "baseline-t4.csv")
+        names = list(sets)
         changed = {n: sum(1 for p, t in files.items() if p.startswith(n + "/")
                           and t != files["gated/" + p.split("/", 1)[1]]) for n in names}
         listing = "\n".join(
             f"- `p05-{n}`: " + ("no `-machine` (P05's built-in model, GPU included)" if f is None
                                 else "`" + " ".join(f) + "`") + f" (rewrite differs on {changed[n]} kernels)"
-            for n, f in ABLATIONS.items())
-        cells[0] = cell("markdown", f"""# P05 ablations on PolyBench with a T4 GPU (Phase 3.3)
+            for n, f in sets.items())
+        if args.baseline:
+            cells[0] = cell("markdown", f"""# P05 against its baselines on PolyBench with a T4 GPU (Phase 4)
+
+Same setup as `polybench_t4.ipynb` (Kaggle **GPU T4 x2** + **Internet on**, then **Save Version →
+Save & Run All (Commit)**; or Colab **T4 GPU**, Run all). P05's choices were made for
+`machine/{mname}.json` ({mthreads} threads).
+
+Variants, all in one session: `seq`, `seq-mp` (the same source built with the OpenMP flags),
+`p05` (gated, `{mname}`), and
+
+{listing}
+
+`p05-all-cpu` threads every loop P05 proves safe on the host and never offloads: it answers
+whether P05's per-loop GPU/CPU/sequential choice adds anything over plain host threads.
+A variant runs only on kernels whose rewrite differs from gated `p05` (the others are rows
+with status `same`). Correctness: exact hex dumps against `seq`. 3 runs each, LARGE size.
+
+**When it finishes, download `baseline-t4.csv` and give it to Claude**; it goes to
+`eval/polybench/results/`.
+
+Generated by `eval/polybench/make_gpu_notebook.py --baseline` at P05 {tool_rev}: edit that and
+`gpu_run.py`, not this notebook.
+""")
+        else:
+            cells[0] = cell("markdown", f"""# P05 ablations on PolyBench with a T4 GPU (Phase 3.3)
 
 Same setup as `polybench_t4.ipynb` (Kaggle **GPU T4 x2** + **Internet on**, then **Save Version →
 Save & Run All (Commit)**; or Colab **T4 GPU**, Run all). P05's choices were made for
@@ -337,18 +379,20 @@ with status `same`). Correctness: exact hex dumps against `seq`. 3 runs each, LA
 Generated by `eval/polybench/make_gpu_notebook.py --ablation` at P05 {tool_rev}: edit that and
 `gpu_run.py`, not this notebook.
 """)
+        lead = "seq seq-mp p05" if args.baseline else "seq p05"
         cells[-2] = cell("code", """%%bash
 cd "$P05_ROOT"
 NVC=$(ls -d /opt/nvidia/hpc_sdk/Linux_x86_64/*/compilers/bin/nvc | sort -V | tail -1)
 CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
 $NVC --version | grep -v '^$' | head -1
 python3 gpu_run.py --pb polybench --src rewrites --cc $NVC --omp-flags "-mp=gpu -gpu=cc$CC" \\
-  --threads $(nproc) --runs 3 --dataset DATASET --csv ablation-t4.csv \\
-  --variants seq p05 VARIANTS --extra NAMES
+  --threads $(nproc) --runs 3 --dataset DATASET --csv CSVNAME \\
+  --variants LEAD VARIANTS --extra NAMES
 """.replace("DATASET", args.dataset).replace("VARIANTS", " ".join("p05-" + n for n in names))
+                         .replace("CSVNAME", csvname).replace("LEAD", lead)
                          .replace("NAMES", " ".join(n for n in names if n not in BUILTIN_SETS)))
         cells[-1] = cell("code", """import csv, math, os
-CSV = os.path.join(os.environ['P05_ROOT'], 'ablation-t4.csv')
+CSV = os.path.join(os.environ['P05_ROOT'], 'CSVNAME')
 rows = list(csv.DictReader(open(CSV)))
 st = {(r['kernel'], r['variant']): r['status'] for r in rows}
 t = {(r['kernel'], r['variant']): float(r['time_s']) for r in rows if r['status'] == 'ok' and r['time_s']}
@@ -372,7 +416,8 @@ except ImportError:  # Kaggle: files in /kaggle/working are the version's Output
     from IPython.display import FileLink, display
     print('CSV at', CSV)
     display(FileLink(os.path.relpath(CSV)))
-""".replace("VARIANTS", repr(["p05-" + n for n in names])))
+""".replace("VARIANTS", repr((["seq-mp"] if args.baseline else []) + ["p05-" + n for n in names]))
+       .replace("CSVNAME", csvname))
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4"},
           "kernelspec": {"display_name": "Python 3", "name": "python3"}},
           "nbformat": 4, "nbformat_minor": 0}

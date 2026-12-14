@@ -5014,3 +5014,14 @@ example (`docs/poster/example/`; guard abridged), limitations | correctness, M4 
 applications figure + ablations. tikzposter's `\title` wraps text in `\scalebox` (no line breaks),
 so the layout uses its own `\postertitle`; the QR code (repo URL) is pre-rendered into a box because
 `\qrcode` inside the title node breaks. Placeholders: author, affiliation, email.
+
+## 2026-12-15: T4 baseline notebook (all-cpu + naive in one session)
+
+The open reviewer question from 2026-12-08: on the T4 machine P05's 1.40x is mostly host
+threads, so does threading every SAFE loop on the host (`-policy all-cpu`) do as well? No T4
+all-cpu run exists. `make_gpu_notebook.py --baseline` writes `eval/colab/baseline_t4.ipynb`:
+`seq`, `seq-mp`, gated `p05`, `p05-naive`, `p05-all-cpu` (`BASELINES`), all in one session,
+since Kaggle noise between sessions is ~12 % per kernel and naive and gated must be compared
+against all-cpu measured on the same host. Output `baseline-t4.csv` goes to
+`eval/polybench/results/`. Smoke test of the generated command itself (MINI, host offload in
+Docker, 30 kernels x 5 variants): all ok, 27 exact + 3 within tolerance per P05 variant.
