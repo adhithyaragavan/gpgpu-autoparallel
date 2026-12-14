@@ -373,6 +373,13 @@ struct LoopAccesses {
   /// reusing a counter), each binding loop's range, in traversal order. Only
   /// for bounds (DependenceTest.h boundingRange), never exact.
   llvm::DenseMap<const clang::VarDecl *, std::vector<IVRange>> SiblingRanges;
+  /// Phase 4 (-callee-trips): for each call Summaries composed, its callees'
+  /// loop-variable ranges in the loop's terms, as substituted for that call
+  /// (Ranges holds them merged: one callee called with two different
+  /// arguments has no single range there).
+  llvm::DenseMap<const clang::CallExpr *,
+                 llvm::DenseMap<const clang::VarDecl *, IVRange>>
+      CallRanges;
   /// Variables declared inside the analyzed loop (body or header clauses):
   /// an array among them is private to each iteration.
   llvm::DenseSet<const clang::VarDecl *> DeclaredInLoop;

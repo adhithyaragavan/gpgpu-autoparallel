@@ -577,6 +577,8 @@ CallEffects SummaryAnalyzer::composeCalls(LoopAccesses &A) {
     auto Ranges = substituteRanges(S, Def, CS, /*OnlyParams=*/true);
     for (const auto &[V, R] : Ranges)
       mergeRange(A.Ranges, V, R);
+    if (CS.Call && !Ranges.empty())
+      A.CallRanges[CS.Call] = Ranges;
     for (const ArrayAccess &X : S.Accesses)
       Composed.push_back(
           composeAccess(X, Def, CS, Ranges, Own, /*OnlyParams=*/true));

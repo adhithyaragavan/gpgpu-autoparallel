@@ -443,7 +443,7 @@ long last_t(long *a, int n) {
 }
 
 static void scale_row(long *row, int m) {
-  // CHECK: maps.c:[[#LOOP22:@LINE+14]]:3{{$}}
+  // CHECK: maps.c:[[#LOOP22:@LINE+17]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 0 child loop(s){{$}}
@@ -454,16 +454,19 @@ static void scale_row(long *row, int m) {
   // CHECK-NEXT: R row[j] : [j]{{$}}
   // CHECK-NEXT: safety     : SAFE{{$}}
   // CHECK: deps       : 2 pair(s), 2 independent (2 SIV){{$}}
-  // CHECK: profitability : GPU_OFFLOAD if (m >= {{[0-9]+}}){{$}}
+  // Phase 4 (-outer-wins): the caller's loop keeps the GPU; this one keeps
+  // host threads (a parallel for may run inside another construct).
+  // CHECK: profitability : CPU_PARALLEL if (m >= {{[0-9]+}}){{$}}
   // CHECK: - data/iteration: 16 B across 1 region(s): row (map(tofrom: row[0:m]), 8 B/elem){{$}}
   // CHECK: - map guard: m >= 1{{$}}
+  // CHECK: - GPU offload declined: 'scale_row' is called from the loop at line {{[0-9]+}}, which gets a pragma of its own, and a target region can't run inside another construct -> CPU_PARALLEL{{$}}
   for (int j = 0; j < m; j++)
     row[j] = work(row[j]);
 }
 
 // SAFE; the callee's accesses, composed at the call, size the section.
 void callee_rows(long *a, int n, int m) {
-  // CHECK: maps.c:[[#LOOP23:@LINE+13]]:3{{$}}
+  // CHECK: maps.c:[[#LOOP23:@LINE+12]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 0 child loop(s){{$}}
@@ -474,8 +477,7 @@ void callee_rows(long *a, int n, int m) {
   // CHECK-NEXT: R scale_row(): row[j] : [i][j] of 'a' delinearized, dims [?][m]{{$}}
   // CHECK-NEXT: safety     : SAFE{{$}}
   // CHECK: deps       : 2 pair(s), 2 independent (2 SIV){{$}}
-  // CHECK: profitability : SEQUENTIAL{{$}}
-  // CHECK: - declined: it calls 'scale_row', which has a target region of its own, and one can't run inside another construct -> SEQUENTIAL{{$}}
+  // CHECK: profitability : GPU_OFFLOAD if ((double)(n) * ((1 + 49 * (double)(m)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
   for (int i = 0; i < n; i++)
     scale_row(&a[i * m], m);
 }

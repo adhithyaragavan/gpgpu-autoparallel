@@ -39,6 +39,21 @@ static llvm::cl::opt<SymTrips> FlagSymbolicTripsOpt(
     llvm::cl::init(SymTrips::On));
 bool symbolicTripsFromFlags() { return FlagSymbolicTripsOpt == SymTrips::On; }
 
+namespace {
+enum class CalleeTrips { On, Off };
+}
+static llvm::cl::opt<CalleeTrips> FlagCalleeTripsOpt(
+    "callee-trips",
+    llvm::cl::desc("Count a loop inside a callee by its range with the call's "
+                   "arguments substituted (Phase 4)"),
+    llvm::cl::values(
+        clEnumValN(CalleeTrips::On, "on", "by its range at the call (default)"),
+        clEnumValN(CalleeTrips::Off, "off",
+                   "as one iteration unless its trip count is constant "
+                   "(ablation baseline)")),
+    llvm::cl::init(CalleeTrips::On));
+bool calleeTripsFromFlags() { return FlagCalleeTripsOpt == CalleeTrips::On; }
+
 std::string ArrayRegion::listItem() const {
   if (!SectionText.empty())
     return SectionText;
@@ -624,6 +639,94 @@ RegionPlan RegionPlanner::plan(const LoopInfo &LI, const LoopAccesses &A,
       Plan.InnerTrips[FS] = T;
     }
     Plan.WorkNames.assign(WorkUsed.begin(), WorkUsed.end());
+  }
+
+  // Phase 4 (-callee-trips): loops inside the callees of each call in the
+  // loop, by their ranges with this call's arguments substituted
+  // (LoopAccesses::CallRanges), the same way as inner loops: a constant
+  // length always, one in names fixed while the loop runs only with
+  // -symbolic-trips. Anything else stays counted once, as before. Off with
+  // -symbolic-trips=off too (that ablation prices no loop by its range).
+  if (calleeTripsFromFlags() && symbolicTripsFromFlags()) {
+    llvm::SetVector<const ValueDecl *> WorkUsed;
+    for (const CallSite &CS : A.Calls) {
+      if (!CS.Call)
+        continue;
+      auto CR = A.CallRanges.find(CS.Call);
+      if (CR == A.CallRanges.end())
+        continue;
+      // The loop's ranges with this call's in place of the merged ones.
+      LoopAccesses B;
+      B.RootIV = A.RootIV;
+      B.OuterIVs = A.OuterIVs;
+      B.Ranges = A.Ranges;
+      B.SiblingRanges = A.SiblingRanges;
+      for (const auto &[V, R] : CR->second) {
+        B.Ranges[V] = R;
+        B.SiblingRanges.erase(V);
+      }
+      for (const auto &[FS, Callee] : LoopOf) {
+        if (Callee->TripCount || !Callee->InductionVar || !Callee->Step ||
+            *Callee->Step == 0)
+          continue;
+        // A counter declared by this loop: no other loop (of this function
+        // or another) has a range under its name.
+        const VarDecl *IV = canon(Callee->InductionVar);
+        const auto *Init = dyn_cast_or_null<DeclStmt>(FS->getInit());
+        if (!IV->hasLocalStorage() || !Init ||
+            !llvm::any_of(Init->decls(), [&](const Decl *D) {
+              return D->getCanonicalDecl() == IV->getCanonicalDecl();
+            }))
+          continue;
+        auto R = CR->second.find(IV);
+        if (R == CR->second.end())
+          continue;
+        std::optional<AffineExpr> D;
+        if (R->second.Lo && R->second.Hi) {
+          D = minus(*R->second.Hi, *R->second.Lo);
+          if (D && llvm::any_of(D->IVTerms, [&](const auto &T) {
+                return !IsFixed(T.first);
+              }))
+            D.reset();
+        }
+        if (!D) {
+          const IVRange W = boundingRange(B, IV);
+          if (!W.Lo || !W.Hi)
+            continue;
+          D = minus(*W.Hi, *W.Lo);
+          if (!D)
+            continue;
+        }
+        TripFactor T;
+        const int64_t Step = std::abs(*Callee->Step);
+        T.Scale = 1.0 / static_cast<double>(Step);
+        if (D->isConstant()) {
+          // Iterations, rounded up: `k += 4` over 2 elements runs once.
+          const double Len =
+              std::max(static_cast<double>(D->Const) + 1.0, 0.0);
+          T.Scale = std::ceil(Len / static_cast<double>(Step));
+        } else {
+          bool Ok = true;
+          std::string Bad;
+          for (const auto &[V, K] : D->SymTerms)
+            Ok &= !fieldPath(V) && Names.nameable(V, Bad);
+          for (const auto &[V, K] : D->IVTerms)
+            Ok &= IsFixed(V) && Names.nameable(V, Bad);
+          if (!Ok)
+            continue;
+          for (const auto &[V, K] : D->SymTerms)
+            WorkUsed.insert(V);
+          for (const auto &[V, K] : D->IVTerms)
+            WorkUsed.insert(V);
+          AffineExpr Len = *D;
+          Len.Const += 1;
+          T.Text = "(double)(" + text(Len) + ")";
+        }
+        Plan.CallTrips[{CS.Call, FS}] = T;
+        Plan.CallTripCalls.insert(CS.Call);
+      }
+    }
+    Plan.CallWorkNames.assign(WorkUsed.begin(), WorkUsed.end());
   }
 
   // An access whose subscript's extremes are surely reached.

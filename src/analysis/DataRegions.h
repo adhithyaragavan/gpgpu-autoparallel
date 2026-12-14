@@ -64,6 +64,8 @@ enum class MapMode { Ranges, Bound };
 MapMode mapModeFromFlags();
 /// Phase 3: price inner loops of unknown trip count by their ranges.
 bool symbolicTripsFromFlags();
+/// Phase 4: price loops inside callees by their ranges at each call.
+bool calleeTripsFromFlags();
 /// Phase 3.2: -gpu-alias-checks (defined in Profitability.cpp).
 bool gpuAliasChecksFromFlags();
 
@@ -128,6 +130,19 @@ struct RegionPlan {
   /// text uses (a guard built from them must see them unchanged).
   llvm::DenseMap<const clang::ForStmt *, TripFactor> InnerTrips;
   std::vector<const clang::ValueDecl *> WorkNames;
+  /// Phase 4 (-callee-trips): loops inside the callees of a call in the
+  /// loop (keyed by that call, the outermost one in the loop's own body),
+  /// whose length is known in the loop's terms through the call's
+  /// arguments: `dot(a, b, n)` with `for (k = 0; k < m; k++)` runs n times.
+  /// A text needs -symbolic-trips and its names are in CallWorkNames
+  /// (apart from WorkNames: a hoisted region that can't name them drops
+  /// only these texts, not the inner loops' trips).
+  llvm::DenseMap<std::pair<const clang::CallExpr *, const clang::ForStmt *>,
+                 TripFactor>
+      CallTrips;
+  /// The calls CallTrips has a loop for.
+  llvm::DenseSet<const clang::CallExpr *> CallTripCalls;
+  std::vector<const clang::ValueDecl *> CallWorkNames;
   /// Phase 3.2 (-box-work): some InnerTrips text sums a table at run time
   /// (BoundAssumption::MeanTrips): never part of a hoisted region's
   /// condition, which is re-evaluated while the region holds data.

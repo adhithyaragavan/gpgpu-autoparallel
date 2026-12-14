@@ -444,7 +444,7 @@ static void callee_with_loop(double *row, int n) {
 // (Pinned as a false UNSAFE in Phase 1.1; see NOTES.md.)
 void caller(double *a, int n) {
   // depth 0, 0 children: the callee's loop is not lexically nested here
-  // CHECK: nests.c:[[#LOOP26:@LINE+11]]:3{{$}}
+  // CHECK: nests.c:[[#LOOP26:@LINE+12]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 0 child loop(s){{$}}
@@ -454,7 +454,8 @@ void caller(double *a, int n) {
   // CHECK-NEXT: W callee_with_loop(): row[j] : [i][j] of 'a' delinearized, dims [?][n]{{$}}
   // CHECK-NEXT: safety     : SAFE{{$}}
   // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
-  // CHECK: profitability : CPU_PARALLEL if (n >= {{[0-9]+}}){{$}}
+  // Phase 4 (-callee-trips): the callee's loop runs n times per call.
+  // CHECK: profitability : GPU_OFFLOAD if ((double)(n) * ((1 + 1 * (double)(n)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
   for (int i = 0; i < n; i++)
     callee_with_loop(&a[i * n], n);
 }

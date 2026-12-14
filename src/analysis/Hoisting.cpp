@@ -1417,6 +1417,13 @@ struct HoistPlanner::Impl {
       for (const ValueDecl *W : Plans[K]->WorkNames)
         if (const VarDecl *N = canon(W); N && !Names.count(N) && NameBad(N))
           NoTrips.insert(K);
+    // Phase 4 (-callee-trips): the same for callee loops' lengths, apart,
+    // so they don't take the inner loops' trips with them.
+    std::set<int> NoCallTrips;
+    for (int K : Sites)
+      for (const ValueDecl *W : Plans[K]->CallWorkNames)
+        if (const VarDecl *N = canon(W); N && !Names.count(N) && NameBad(N))
+          NoCallTrips.insert(K);
     std::map<int, std::string> ShareNote;
     std::map<int, bool> SharedGpu;
     if (!PolicyNaive()) {
@@ -1452,7 +1459,8 @@ struct HoistPlanner::Impl {
           const double Own = OwnOf(K);
           const double Scale = Own > 0.0 ? PerRun / Own : 0.0;
           ProfitabilityVerdict A = P.Profit.priceResident(
-              P.Loops[K], Safety[K], *Plans[K], Scale, NoTrips.count(K));
+              P.Loops[K], Safety[K], *Plans[K], Scale, NoTrips.count(K),
+              NoCallTrips.count(K));
           const bool Gpu = A.Target == OffloadTarget::GpuOffload;
           if (V[K].Target == OffloadTarget::GpuOffload && !Gpu)
             return "a loop that picks the GPU with its own maps no longer "
@@ -1531,6 +1539,11 @@ struct HoistPlanner::Impl {
         // (NoTrips: priced without them when one can't be named here).
         if (!NoTrips.count(K))
           for (const ValueDecl *W : Plans[K]->WorkNames)
+            if (const VarDecl *N = canon(W); N && !Names.count(N))
+              if (std::optional<std::string> Bad = NameBad(N))
+                return Fail(*Bad);
+        if (!NoTrips.count(K) && !NoCallTrips.count(K))
+          for (const ValueDecl *W : Plans[K]->CallWorkNames)
             if (const VarDecl *N = canon(W); N && !Names.count(N))
               if (std::optional<std::string> Bad = NameBad(N))
                 return Fail(*Bad);

@@ -5048,3 +5048,89 @@ Read the four papers behind the poster's daggered cells (PDFs from the authors' 
 - **OpenMPC** turns every OpenMP work-sharing region into a CUDA kernel: no GPU/CPU decision.
 Extended abstract: 961 words (995 with hyphens split), two sentences trimmed to pay for the new
 wording. Poster rebuilt; the table fits.
+
+## 2026-12-15: callee loops priced at the call (`-callee-trips`) and `-outer-wins`
+
+**The gap** (found while drafting the poster, 2026-12-08): a loop inside a callee whose trip count
+is not a constant was counted once in the cost model (`functionOps` is a flat count per function).
+So `y[i] = dot(&a[i*m], x, m)` cost 4 ops per iteration instead of 1 + 3m, and such loops were
+threaded (or declined) where the GPU pays.
+
+**`-callee-trips`** (default on). `SummaryAnalyzer::composeCalls` already substitutes each call's
+arguments into its callees' loop ranges (`substituteRanges(..., OnlyParams=true)`) and merges them
+into `LoopAccesses::Ranges`. Two calls with different lengths merge to no range, so the
+substituted ranges are now also kept per call (`LoopAccesses::CallRanges`). `RegionPlanner::plan`
+turns them into `RegionPlan::CallTrips[{call in the loop's body, callee ForStmt}]` with the
+inner-loop rule (-symbolic-trips):
+- The loop must have no constant trip count and a nonzero step. Its counter must be a local
+  declared in the loop's own init (one counter over two loops has one merged range).
+- Its length is Hi - Lo + 1, from the call's range when its ends name only fixed variables, else
+  widened by `boundingRange` over the loop's ranges with the call's in place (triangular
+  `dot(x, x, i)`: n - 1).
+- A constant length becomes `ceil(len / |step|)`. A symbolic text, scaled by `1 / |step|`, is
+  used only if its names are nameable at the loop and are not field paths; the names go in
+  `RegionPlan::CallWorkNames`.
+- Needs -symbolic-trips, so `-symbolic-trips=off` (the ablation row) still prices no loop by its
+  range.
+
+Both counters descend into the callee's body for such a call instead of adding `functionOps`
+(`CallScope` in Profitability.cpp):
+- `ScaledOpCounter` gives the ops/iteration line and uses constant lengths only.
+- `WorkCounter` gives the guard's work polynomial W.
+
+Known functions keep their flat count, and recursion is guarded (it is UNKNOWN before pricing
+anyway). Safety, accesses and map() clauses never change; only prices and targets do.
+
+**Review (separate agent): no wrong output, crash or verdict change; 2 wrong decisions, both
+fixed.**
+1. *A callee's loop turning GPU declined its caller.*
+   - **Case:** `top: for i { g(&a[i*m], p, m) }`, where `g: for k { row[k] = h(p, m) + k }`.
+     With h's loop priced, g's loop picked the GPU, and the Phase 2.3 rule
+     (`declineNestedConstructs`) then made top's loop SEQUENTIAL.
+   - **Measured on the M4:** 13.0 s vs 0.039 s (n = 200000, m = 40), because each call ran the
+     target region's host fallback.
+   - **Not new:** the old tool already did this with an inline inner loop. Callee pricing makes it
+     common.
+   - **Fix, `-outer-wins` (default on):** the callee's loop (this file's) loses the GPU and keeps
+     host threads if they pay (`hostOnlyNested`, kept across repricing). The caller keeps its
+     pragma.
+   - **Why this is legal:** a `parallel for` reached from another construct was already allowed.
+     Hoisting already refuses loops in functions an emitted loop calls.
+   - **Limits:** each callee loop is marked at most once (else the caller is declined, as before).
+     Another file's loops still decline the caller.
+   - **Fixture change:** tests/maps.c `scale_row` is CPU_PARALLEL now, and `callee_rows` GPU
+     (was SEQUENTIAL). This is a target change on SAFE loops, allowed by the fixture rule.
+   - **Caveat:** on the device, the callee's `parallel for` runs inside the target region (legal,
+     serialized by clang). nvc is untested on that shape; PolyBench has no calls, so the T4 runs
+     don't meet it.
+2. *Names that change inside a hoisted region.*
+   - **Case:** a callee length naming the time loop's `t` went into WorkNames. Hoisting then put
+     the loop in NoTrips, which dropped the inner `j < m` loop's trips as well, and decisions
+     flipped both ways.
+   - **Fix:** CallWorkNames are kept apart. A region that can't name them prices with constant
+     callee lengths only (`NoCallTripTexts`), and the inner loops' trips stay.
+
+Nits kept, as for inner loops:
+- An empty or negative range gives a negative or squared-negative length.
+- Early exits are priced at the full range.
+- Strided pricing treats a column walk as amortized once the work is symbolic.
+
+**Off = old:** `-callee-trips=off -outer-wins=off` is byte-identical to f7f10f5 (reports and
+rewrites) on all of tests/ and benchmarks/ (default, m4, kaggle-t4 machines), PolyBench LARGE (m4,
+t4), XSBench (m4, t4) and CoMD (m4, t4, with and without -fp-reductions).
+
+**On vs old:**
+- PolyBench, CoMD and the poster example are unchanged.
+- XSBench: three CPU thresholds are lower (M4: 8192/8192/32768 -> 4096/2048/4096 lookups or
+  particles). pick_mat's triangular `j = i .. 1` loop is now priced at 11 trips instead of 1.
+  This doesn't matter at real sizes.
+- Fixtures: interlock/maps/nests/summaries loops that call a helper with a loop move from host
+  threads to the GPU on the default and T4 machines. Guard lines in tests/nests.c:458 and
+  tests/summaries.c:226 are updated (CPU -> GPU, same verdict).
+
+New `tests/calleework.{c,test}` (12 cases, incl. the review's two; `.test` pins
+`-callee-trips=off` and `-outer-wins=off`), `eval/runtime/calleework_main.c` (in CI natively and
+with OFFLOAD=1, naive and gated).
+
+The ablation scripts have no `-callee-trips` / `-outer-wins` row. PolyBench (no calls) is
+byte-identical either way, so the recorded tables stand.

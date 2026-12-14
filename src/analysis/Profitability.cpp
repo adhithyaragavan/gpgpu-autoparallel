@@ -615,6 +615,48 @@ void ProfitabilityAnalyzer::setLoops(const std::vector<LoopInfo> &All) {
 
 namespace {
 
+/// Phase 4 (-callee-trips): what an op counter needs to count a call
+/// through its callee's body: the plan's CallTrips, the call in the
+/// analyzed loop the traversal is under (null at the loop itself), and the
+/// functions being traversed (recursion is UNKNOWN before pricing; guarded
+/// anyway).
+struct CallScope {
+  const RegionPlan *Plan = nullptr;
+  const CallExpr *Top = nullptr;
+  llvm::DenseSet<const FunctionDecl *> *Active = nullptr;
+  /// Constant lengths only (a hoisted region can't name CallWorkNames).
+  bool ConstOnly = false;
+
+  /// The loop's trips at this call, if the plan has them.
+  const TripFactor *trip(const ForStmt *FS) const {
+    if (!Plan || !Top)
+      return nullptr;
+    auto It = Plan->CallTrips.find({Top, FS});
+    if (It == Plan->CallTrips.end() ||
+        (ConstOnly && !It->second.Text.empty()))
+      return nullptr;
+    return &It->second;
+  }
+  /// The body to count CE through (its callee's), or null: count the
+  /// callee flat, as functionOps does.
+  const Stmt *enter(const CallExpr *CE, const FunctionDecl *F,
+                    CallScope &Inner) const {
+    const CallExpr *T = Top ? Top : CE;
+    if (!Plan || !Active || !Plan->CallTripCalls.contains(T) ||
+        isKnownFunction(F->getCanonicalDecl()))
+      return nullptr;
+    const FunctionDecl *Def = F->getDefinition();
+    if (!Def || !Def->getBody() || !Active->insert(Def->getCanonicalDecl()).second)
+      return nullptr;
+    Inner = *this;
+    Inner.Top = T;
+    return Def->getBody();
+  }
+  void leave(const FunctionDecl *F) const {
+    Active->erase(F->getDefinition()->getCanonicalDecl());
+  }
+};
+
 /// Phase 2.1 op counter: OpCountVisitor's operations, a constant-trip loop's
 /// body (with its condition and increment) times its trip count, and each
 /// call's callee counted where it is called.
@@ -623,18 +665,23 @@ public:
   using FnOps = std::function<double(const FunctionDecl *)>;
   ScaledOpCounter(
       const llvm::DenseMap<const ForStmt *, const LoopInfo *> &LoopOf,
-      FnOps Ops, double &Own, double &Calls)
-      : LoopOf(LoopOf), Ops(std::move(Ops)), Own(Own), Calls(Calls) {}
+      FnOps Ops, double &Own, double &Calls, CallScope Scope = {})
+      : LoopOf(LoopOf), Ops(std::move(Ops)), Own(Own), Calls(Calls),
+        Scope(Scope) {}
 
   bool TraverseForStmt(ForStmt *FS) {
     auto It = LoopOf.find(FS);
-    if (It == LoopOf.end() || !It->second->TripCount ||
-        *It->second->TripCount <= 0)
+    double Trip = 0.0;
+    if (It != LoopOf.end() && It->second->TripCount &&
+        *It->second->TripCount > 0)
+      Trip = static_cast<double>(*It->second->TripCount);
+    else if (const TripFactor *T = Scope.trip(FS); T && T->Text.empty())
+      Trip = T->Scale; // a constant length at this call (may be 0)
+    else
       return RecursiveASTVisitor::TraverseForStmt(FS);
-    const double Trip = static_cast<double>(*It->second->TripCount);
     TraverseStmt(FS->getInit());
     double O = 0.0, C = 0.0;
-    ScaledOpCounter Inner(LoopOf, Ops, O, C);
+    ScaledOpCounter Inner(LoopOf, Ops, O, C, Scope);
     Inner.TraverseStmt(FS->getCond());
     Inner.TraverseStmt(FS->getInc());
     Inner.TraverseStmt(FS->getBody());
@@ -655,8 +702,19 @@ public:
     return true;
   }
   bool VisitCallExpr(CallExpr *CE) {
-    if (const FunctionDecl *F = CE->getDirectCallee())
-      Calls += Ops(F);
+    const FunctionDecl *F = CE->getDirectCallee();
+    if (!F)
+      return true;
+    CallScope In;
+    if (const Stmt *Body = Scope.enter(CE, F, In)) {
+      double O = 0.0, C = 0.0;
+      ScaledOpCounter Inner(LoopOf, Ops, O, C, In);
+      Inner.TraverseStmt(const_cast<Stmt *>(Body));
+      Scope.leave(F);
+      Calls += O + C;
+      return true;
+    }
+    Calls += Ops(F);
     return true;
   }
 
@@ -664,6 +722,7 @@ private:
   const llvm::DenseMap<const ForStmt *, const LoopInfo *> &LoopOf;
   FnOps Ops;
   double &Own, &Calls;
+  CallScope Scope;
 };
 
 /// Phase 3: operations per iteration as a polynomial in inner loops' trip
@@ -677,9 +736,10 @@ public:
               const llvm::DenseMap<const ForStmt *, TripFactor> &Trips,
               std::function<double(const FunctionDecl *)> Ops, WorkPoly &Out,
               std::vector<std::string> Key = {}, double Mult = 1.0,
-              const llvm::DenseSet<const Expr *> *Only = nullptr)
+              const llvm::DenseSet<const Expr *> *Only = nullptr,
+              CallScope Scope = {})
       : LoopOf(LoopOf), Trips(Trips), Ops(std::move(Ops)), Out(Out),
-        Key(std::move(Key)), Mult(Mult), Only(Only) {}
+        Key(std::move(Key)), Mult(Mult), Only(Only), Scope(Scope) {}
 
   bool TraverseForStmt(ForStmt *FS) {
     std::vector<std::string> K = Key;
@@ -694,11 +754,17 @@ public:
         K.push_back(T->second.Text);
         llvm::sort(K);
       }
+    } else if (const TripFactor *CT = Scope.trip(FS)) {
+      M *= CT->Scale;
+      if (!CT->Text.empty()) {
+        K.push_back(CT->Text);
+        llvm::sort(K);
+      }
     } else {
       return RecursiveASTVisitor::TraverseForStmt(FS); // counted once
     }
     TraverseStmt(FS->getInit());
-    WorkCounter Inner(LoopOf, Trips, Ops, Out, K, M, Only);
+    WorkCounter Inner(LoopOf, Trips, Ops, Out, K, M, Only, Scope);
     Inner.TraverseStmt(FS->getCond());
     Inner.TraverseStmt(FS->getInc());
     Inner.TraverseStmt(FS->getBody());
@@ -728,8 +794,17 @@ public:
   bool VisitCallExpr(CallExpr *CE) {
     if (Only)
       return true;
-    if (const FunctionDecl *F = CE->getDirectCallee())
-      add(Ops(F));
+    const FunctionDecl *F = CE->getDirectCallee();
+    if (!F)
+      return true;
+    CallScope In;
+    if (const Stmt *Body = Scope.enter(CE, F, In)) {
+      WorkCounter Inner(LoopOf, Trips, Ops, Out, Key, Mult, nullptr, In);
+      Inner.TraverseStmt(const_cast<Stmt *>(Body));
+      Scope.leave(F);
+      return true;
+    }
+    add(Ops(F));
     return true;
   }
 
@@ -745,6 +820,7 @@ private:
   std::vector<std::string> Key;
   double Mult;
   const llvm::DenseSet<const Expr *> *Only;
+  CallScope Scope;
 };
 
 std::string coefText(double C) {
@@ -797,10 +873,14 @@ static llvm::cl::opt<FixedSec> FlagFixedSectionsOpt(
 static bool FlagFixedSections() { return FlagFixedSectionsOpt == FixedSec::On; }
 
 void ProfitabilityAnalyzer::countOps(const Stmt *S, double &Own,
-                                     double &Calls) {
+                                     double &Calls, const RegionPlan *Plan) {
+  llvm::DenseSet<const FunctionDecl *> Active;
+  CallScope Scope;
+  if (Plan && !Plan->CallTripCalls.empty())
+    Scope = CallScope{Plan, nullptr, &Active};
   ScaledOpCounter C(
       LoopOf, [this](const FunctionDecl *F) { return functionOps(F); }, Own,
-      Calls);
+      Calls, Scope);
   C.TraverseStmt(const_cast<Stmt *>(S));
 }
 
@@ -876,7 +956,7 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
 
   // --- Ops: body + every direct and transitive callee -----------------------
   if (Plan) {
-    countOps(LI.Loop->getBody(), V.OpsInBody, V.OpsInCallees);
+    countOps(LI.Loop->getBody(), V.OpsInBody, V.OpsInCallees, Plan);
   } else {
   double BodyOps = 0.0;
   OpCountVisitor BodyVisitor(BodyOps);
@@ -999,10 +1079,13 @@ ProfitabilityAnalyzer::priceLoop(const LoopInfo &LI, const LoopSafety &Safety,
   // unknown trip count counted by their ranges.
   WorkPoly Work;
   bool SymWork = false;
-  if (Plan && !Plan->InnerTrips.empty() && !NoInnerTrips) {
+  if (Plan && (!Plan->InnerTrips.empty() || !Plan->CallTripCalls.empty()) &&
+      !NoInnerTrips) {
+    llvm::DenseSet<const FunctionDecl *> Active;
     WorkCounter WC(LoopOf, Plan->InnerTrips,
                    [this](const FunctionDecl *F) { return functionOps(F); },
-                   Work);
+                   Work, {}, 1.0, nullptr,
+                   CallScope{Plan, nullptr, &Active, NoCallTripTexts});
     WC.TraverseStmt(const_cast<Stmt *>(LI.Loop->getBody()));
     SymWork = llvm::any_of(Work, [](const auto &T) { return !T.first.empty(); });
     if (SymWork)
@@ -1603,12 +1686,14 @@ ProfitabilityVerdict
 ProfitabilityAnalyzer::priceResident(const LoopInfo &LI,
                                      const LoopSafety &Safety,
                                      const RegionPlan &Plan, double Scale,
-                                     bool NoTrips) {
+                                     bool NoTrips, bool NoCallTrips) {
   TransferScale = Scale;
   NoInnerTrips = NoTrips;
+  NoCallTripTexts = NoCallTrips;
   ProfitabilityVerdict V = priceLoop(LI, Safety, &Plan);
   TransferScale = 1.0;
   NoInnerTrips = false;
+  NoCallTripTexts = false;
   return V;
 }
 
@@ -1621,6 +1706,26 @@ void ProfitabilityAnalyzer::declineNested(const ForStmt *Loop,
                                           std::string Why) {
   Nested[Loop] = std::move(Why);
 }
+
+void ProfitabilityAnalyzer::hostOnlyNested(const ForStmt *Loop,
+                                           std::string Why) {
+  NestedHost[Loop] = std::move(Why);
+}
+
+namespace {
+enum class OuterWins { On, Off };
+}
+static llvm::cl::opt<OuterWins> FlagOuterWinsOpt(
+    "outer-wins",
+    llvm::cl::desc("When a loop with a pragma calls a function whose loop "
+                   "would get a target region, which one gives way (Phase 4)"),
+    llvm::cl::values(
+        clEnumValN(OuterWins::On, "on",
+                   "the callee's loop loses the GPU, keeps host threads if "
+                   "they pay (default)"),
+        clEnumValN(OuterWins::Off, "off",
+                   "the calling loop gets no pragma (ablation baseline)")),
+    llvm::cl::init(OuterWins::On));
 
 namespace {
 enum class GpuChecks { On, Off };
@@ -1773,6 +1878,21 @@ ProfitabilityAnalyzer::analyzeLoop(const LoopInfo &LI, const LoopSafety &Safety,
           "GPU offload declined: map() regions are only sized correctly when "
           "every access is exactly base[i] (range-based maps are Phase 2.1), "
           "and threading does not beat sequential -> SEQUENTIAL");
+    }
+  }
+  if (auto It = NestedHost.find(LI.Loop);
+      It != NestedHost.end() && V.Evaluated &&
+      V.Target == OffloadTarget::GpuOffload) {
+    V.GuardExpr.reset();
+    if (V.CpuBeatsSeq) {
+      V.Target = OffloadTarget::CpuParallel;
+      V.Reasons.push_back(It->second + " -> CPU_PARALLEL");
+    } else {
+      V.Target = OffloadTarget::Sequential;
+      V.CpuGuardExpr.reset();
+      V.Reasons.push_back(It->second +
+                          ", and threading does not beat sequential -> "
+                          "SEQUENTIAL");
     }
   }
   if (auto It = Nested.find(LI.Loop);
@@ -1933,7 +2053,7 @@ void declineNestedConstructs(
     Fn[K] = functionOf(Ctx, Loops[K].Loop);
     Reach[K] = reachableFrom(Resolver, Loops[K]);
   }
-  std::vector<bool> Declined(N, false);
+  std::vector<bool> Declined(N, false), HostOnly(N, false);
   for (bool Changed = true; Changed;) {
     Changed = false;
     const std::vector<int> Kind =
@@ -1947,6 +2067,24 @@ void declineNestedConstructs(
         if (!(Kind[J] == 2 || Loops[J].Foreign) || !Fn[J] ||
             !Reach[K].count(Fn[J]))
           continue;
+        // Phase 4 (-outer-wins): the callee's loop gives way instead (once:
+        // should it still be a target, the caller is declined after all).
+        if (FlagOuterWinsOpt == OuterWins::On && !Loops[J].Foreign &&
+            !HostOnly[J]) {
+          const SourceManager &SM = Ctx.getSourceManager();
+          HostOnly[J] = Changed = true;
+          Profit.hostOnlyNested(
+              Loops[J].Loop,
+              "GPU offload declined: '" + Fn[J]->getNameAsString() +
+                  "' is called from the loop at line " +
+                  std::to_string(
+                      SM.getSpellingLineNumber(Loops[K].Loop->getBeginLoc())) +
+                  ", which gets a pragma of its own, and a target region "
+                  "can't run inside another construct");
+          Verdicts[J] = Profit.analyzeLoop(Loops[J], Safety[J],
+                                           Plans[J] ? &*Plans[J] : nullptr);
+          continue;
+        }
         Declined[K] = Changed = true;
         Profit.declineNested(
             Loops[K].Loop,

@@ -434,7 +434,8 @@ public:
                                      const LoopSafety &Safety,
                                      const RegionPlan &Plan,
                                      double TransferScale,
-                                     bool NoInnerTrips = false);
+                                     bool NoInnerTrips = false,
+                                     bool NoCallTripTexts = false);
 
   /// Phase 2.3: the startup costs (MachineModel::CpuInitUs/GpuInitUs) this
   /// loop is charged per run, should it run on the host's threads or on
@@ -450,6 +451,10 @@ public:
   /// Phase 2.3 review: this loop gets no pragma, Why says so (see
   /// declineNestedConstructs). Kept across repricing.
   void declineNested(const clang::ForStmt *Loop, std::string Why);
+  /// Phase 4 (-outer-wins): this loop gets no target region, Why says so
+  /// (it runs inside another construct; see declineNestedConstructs). It
+  /// keeps host threads if they pay. Kept across repricing.
+  void hostOnlyNested(const clang::ForStmt *Loop, std::string Why);
 
   /// Intensity above which offload beats a fully threaded host, for this
   /// machine model, in the large-loop limit where launch cost vanishes.
@@ -478,7 +483,10 @@ private:
   /// Phase 2.1 op count of S: own operations, and callees' (counted at each
   /// call, transitively), each multiplied by the constant trip counts of the
   /// loops around it.
-  void countOps(const clang::Stmt *S, double &Own, double &Calls);
+  /// With Plan (Phase 4, -callee-trips): a call Plan has CallTrips for is
+  /// counted through its callee's body, those loops by their trips.
+  void countOps(const clang::Stmt *S, double &Own, double &Calls,
+                const RegionPlan *Plan = nullptr);
   double functionOps(const clang::FunctionDecl *FD);
 
   /// Day 21: overrides V.Target in place when PolicyMode is Naive. A no-op
@@ -495,8 +503,11 @@ private:
   /// priceResident in progress: inner loops count once (the guard can't
   /// name their bounds), as with -symbolic-trips=off.
   bool NoInnerTrips = false;
+  /// Phase 4: price callee loops only by constant lengths at the call.
+  bool NoCallTripTexts = false;
   llvm::DenseMap<const clang::ForStmt *, StartupCharge> Startup;
   llvm::DenseMap<const clang::ForStmt *, std::string> Nested;
+  llvm::DenseMap<const clang::ForStmt *, std::string> NestedHost;
   llvm::DenseMap<const clang::FunctionDecl *, double> OpCache;
   llvm::DenseMap<const clang::ForStmt *, const LoopInfo *> LoopOf;
   /// setLoops' vector (LoopInfo::Children index it), or null.
@@ -527,7 +538,10 @@ std::vector<int> constructKinds(const clang::SourceManager &SM,
 /// declined instead: the callee keeps its pragma, which serves every
 /// caller. Repeated until nothing changes; a decline is never undone. A
 /// CPU `parallel for` reached from another construct is left alone
-/// (nested parallelism is allowed).
+/// (nested parallelism is allowed). Phase 4 (-outer-wins, default): the
+/// callee's loop (in this file) loses its target region instead, keeping
+/// host threads if they pay, so the outer loop keeps its pragma; another
+/// file's loops still decline the caller.
 void declineNestedConstructs(
     ProfitabilityAnalyzer &Profit, clang::ASTContext &Ctx,
     CallResolver &Resolver, const std::vector<LoopInfo> &Loops,

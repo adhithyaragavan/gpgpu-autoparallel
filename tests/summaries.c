@@ -212,7 +212,7 @@ static void row_fill_inclusive(long *row, int m, long v) {
 
 // SAFE: row i is a[i*m .. i*m + m - 1].
 void s_rows(long *a, int n, int m) {
-  // CHECK: summaries.c:[[#LOOP10:@LINE+11]]:3{{$}}
+  // CHECK: summaries.c:[[#LOOP10:@LINE+12]]:3{{$}}
   // CHECK: kind       : VARIABLE_BOUND{{$}}
   // CHECK: trip count : <not statically known>{{$}}
   // CHECK: nest       : depth 0, 0 child loop(s){{$}}
@@ -222,7 +222,8 @@ void s_rows(long *a, int n, int m) {
   // CHECK-NEXT: W row_fill(): row[j] : [i][j] of 'a' delinearized, dims [?][m]{{$}}
   // CHECK-NEXT: safety     : SAFE{{$}}
   // CHECK: deps       : 1 pair(s), 1 independent (1 SIV){{$}}
-  // CHECK: profitability : CPU_PARALLEL if (n >= {{[0-9]+}}){{$}}
+  // Phase 4 (-callee-trips): row_fill's loop runs m times per call.
+  // CHECK: profitability : GPU_OFFLOAD if ((double)(n) * ((1 + 2 * (double)(m)) - {{[0-9]+}}) >= {{[0-9]+}}){{$}}
   for (int i = 0; i < n; i++)
     row_fill(&a[i * m], m, i);
 }
