@@ -5025,3 +5025,26 @@ since Kaggle noise between sessions is ~12 % per kernel and naive and gated must
 against all-cpu measured on the same host. Output `baseline-t4.csv` goes to
 `eval/polybench/results/`. Smoke test of the generated command itself (MINI, host offload in
 Docker, 30 kernels x 5 variants): all ok, 27 exact + 3 within tolerance per P05 variant.
+
+## 2026-12-15: related work read in full (PIPS, Cetus, OpenMPC, Polly-ACC)
+
+Read the four papers behind the poster's daggered cells (PDFs from the authors' sites / IMPACT
+2011 / hgpu.org; iPat/OMP is paywalled at IEICE and stays [verify], AutoPar unread). Findings
+(sections in `docs/related_work.md`):
+- **PIPS/Par4All is the closest prior work.** Convex array regions (Creusillet & Irigoin 1996) are
+  interprocedural summaries translated at call sites, used for parallelization and for host/GPU
+  transfers; §4.1 describes an offload test comparing a symbolic complexity polynomial with the
+  regions' footprint polynomial (compile or run time). So call-site-aware summaries are not P05's
+  novelty by themselves; the texts now credit PIPS and rest the claim on the combination (measured
+  three-way choice with run-time guards, run-time overlap checks choosing GPU or host, standard
+  OpenMP target output, expert comparison). The poster's P05 "summaries" cell is no longer bold; its
+  priced-choice cell reads "3-way, calibrated".
+- **Polly-ACC: our text was wrong.** It does not "rely on link-time inlining": calls are seen after an
+  optional inline cycle (§4.1), and LTO is only mentioned for lbm as something that "may be possible"
+  (§6.3). Its offload test is a three-layer work threshold (§4.6: >= 2 loops or >= 40 instructions,
+  a parallel permutable band, >= 10·512² dynamic instructions, run-time checked for parametric
+  bounds), GPU or sequential host code, no transfer term. Extended abstract and poster fixed.
+- **Cetus (2009)** has no interprocedural analysis (ammp's loops missed for that reason).
+- **OpenMPC** turns every OpenMP work-sharing region into a CUDA kernel: no GPU/CPU decision.
+Extended abstract: 961 words (995 with hyphens split), two sentences trimmed to pay for the new
+wording. Poster rebuilt; the table fits.

@@ -9,8 +9,8 @@ With OpenMP one source runs sequentially, on CPU threads or on a GPU, but for ev
 prove its iterations independent, through its calls, and decide whether offload or threads pay off.
 Existing tools cover parts of this:
 - Cetus, ROSE AutoPar and iPat/OMP find parallel loops for CPU threads.
-- Par4All/PIPS analyses calls and generates GPU code.
-- PPCG does not analyse calls; Polly-ACC relies on link-time inlining.
+- Par4All/PIPS analyses calls and gates offload on estimated work versus transfers.
+- PPCG does not analyse calls; Polly-ACC inlines them, then gates on a work threshold.
 - OpenMP Advisor/COMPOFF place existing kernels, with a model trained on the target.
 - LLM-based parallelizers give no correctness guarantee.
 
@@ -55,8 +55,8 @@ on the T4, 2e-9 from `nvc` vectorization), XSBench by its checksum, CoMD's energ
 **Correctness.** On PolyBench kernels (MEDIUM, CPU pragmas), P05 made 0 wrong parallelizations in 53
 pragma groups, checked with exact outputs at 2/8/16 threads and the Archer race detector. The learned
 parallelizer OMPar was wrong on 48% of its groups (36% with a longer generation limit), and
-gpt-oss-120b on 15%, mostly through shared inner counters only Archer exposed. P05 rewrites only loops
-it proved, so its zero is over its own loops.
+gpt-oss-120b on 15%, mostly through shared inner counters only Archer exposed. Its zero covers only loops
+it proved.
 
 **CPU (M4).** P05's output is bit-identical to sequential on all 30 kernels; Polly's is not on 5.
 Geomean speedups at 10 threads (November tool, run with Polly): P05 2.08x, Polly 2.62x, GCC's
@@ -71,7 +71,7 @@ of the two strategies: 1.09 for P05, 1.68 for offloading everything.
 
 **Applications vs experts.** In XSBench, P05 parallelizes 4 of the expert's 5 `parallel for` loops. It
 runs at 0.95-0.99 of expert speed on four of five configurations at 4 and 10 threads. The fifth
-(0.35-0.52) times the expert's task-parallel sort, which is outside P05's scope. CoMD is analysed
+(0.35-0.52) times the expert's task-parallel sort, outside P05's scope. CoMD is analysed
 whole-program. P05 matches 7 of its 15 expert loops with FP reductions enabled (4 without). With them
 it reaches 0.89-0.91 of expert speed on Lennard-Jones, but 0.23-0.35 on EAM, whose force loops it
 misses.

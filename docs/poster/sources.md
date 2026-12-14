@@ -38,28 +38,32 @@ portrait (841 x 1189 mm). The code panel's listings are in `listings/`, cut from
 `example/report-kaggle-t4.txt` and `example/example.omp.c` (made by
 `build/p05tool -rewrite -machine=machine/kaggle-t4.json example.c`); the emitted guard is abridged
 to `<y, x apart>`. AUTHOR NAME / AFFILIATION / EMAIL are placeholders. The comparison table's
-dagger cells are the [verify] items of `docs/related_work.md`.
+dagger cell (AutoPar, iPat/OMP) is still [verify] in `docs/related_work.md`; the other related-work
+cells come from the full papers, read 2026-12-15 (sections cited there).
 
 ## References
 
 Cetus, AutoPar, iPat/OMP, Par4All/PIPS, PPCG, Polly-ACC, OpenMP Advisor, COMPOFF and OMPar are checked
-in `docs/related_work.md`. Two were added for the poster and still need a
-check against the publisher's record ([verify]):
-- Archer: S. Atzeni et al., "ARCHER: Effectively Spotting Data Races in Large OpenMP Applications",
-  IPDPS 2016.
-- XSBench: J. Tramm et al., "XSBench - The Development and Verification of a Performance Abstraction
-  for Monte Carlo Reactor Analysis", PHYSOR 2014.
+in `docs/related_work.md`. Two were added for the poster; checked 2026-12-15:
+- Archer: S. Atzeni, G. Gopalakrishnan, Z. Rakamarić, D. H. Ahn, I. Laguna, M. Schulz, G. L. Lee,
+  J. Protze, M. S. Müller, "ARCHER: Effectively Spotting Data Races in Large OpenMP Applications",
+  IPDPS 2016, pp. 53–62, doi:10.1109/IPDPS.2016.68 (RWTH publications record, researchr).
+- XSBench: J. R. Tramm, A. R. Siegel, T. Islam, M. Schulz, "XSBench - The Development and
+  Verification of a Performance Abstraction for Monte Carlo Reactor Analysis", PHYSOR 2014, Kyoto
+  (as cited in a Springer LNCS reference list; no DOI for the PHYSOR paper).
 
 ## Claims deliberately not made
 
 - No "within x% of expert" over both applications: CoMD EAM is 0.23-0.35 of expert.
-- "Par4All/PIPS analyses calls and generates GPU code" is what related_work.md records; whether it
-  makes a priced per-loop GPU/CPU/sequential choice is still [verify], so the texts claim no difference
-  there. Read the IMPACT 2011 paper before submission.
-- No T4 all-cpu (threads only) baseline exists; a reviewer may ask whether threading every SAFE loop
-  does as well as P05 there. Candidate for the next Kaggle run.
+- No novelty claim for the summaries alone: PIPS's convex array regions (1996) are call-site-translated
+  summaries too. The texts claim the combination (calibrated three-way choice, run-time guards and
+  overlap checks, standard OpenMP output, expert comparison). PIPS's offload test (§4.1 of the IMPACT
+  2011 paper) is "described"; the poster's "GPU or not: asymptotic" is that description, not a claim
+  that Par4All ships it.
+- No T4 all-cpu (threads only) baseline exists yet; a reviewer may ask whether threading every SAFE
+  loop does as well as P05 there. `eval/colab/baseline_t4.ipynb` measures it (with naive, one session).
 - Polly is not called wrong: four of its five differences are within tolerance (`~`), one differs.
 - Related-work claims marked [verify] in `docs/related_work.md` are not used, except those taken from
-  abstracts (OpenMP Advisor: trained on the target) and from the Polly-ACC paper (inlining).
+  abstracts (OpenMP Advisor: trained on the target).
 - PolyBench offers no interprocedural test (its kernels make no calls; `-ipa=coarse` changes nothing
   there), so the case for the summaries rests on XSBench and CoMD.

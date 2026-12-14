@@ -6,16 +6,20 @@ more about it than its abstract does until it is read. Bibliographic details (ve
 DOI) were checked against the publishers' and authors' records on 2026-12-05; a claim about what a
 tool *does* stays [verify] until the paper itself is read.
 
+**Read in full on 2026-12-15:** PIPS/Par4All (IMPACT 2011), Cetus (IEEE Computer 2009), OpenMPC
+(PPoPP 2009) and Polly-ACC (ICS 2016); their rows below cite sections. iPat/OMP is paywalled (IEICE)
+and stays [verify]. ROSE AutoPar has not been read either.
+
 ## The comparison
 
 | Tool | Finds parallelism itself? | Interprocedural safety | GPU offload | Offload decision | Output | Soundness |
 |---|---|---|---|---|---|---|
 | iPat/OMP (2006) | yes, with programmer interaction | [verify] | no (CPU OpenMP) | n/a | OpenMP source | static, user-confirmed |
-| Cetus (Purdue) | yes | [verify] (call-site handling) | not in core Cetus. OpenMPC (Lee, Min, Eigenmann, PPoPP 2009, pp. 101–110) translates OpenMP source to CUDA, built on it | [verify] | OpenMP source | static |
+| Cetus (Purdue) | yes (Banerjee-Wolfe, privatization, reductions, induction variables) | **no** in the 2009 paper: it misses ammp's loops "mainly because of the function calls within the loops and the absence of interprocedural analyses" (planned as ongoing work) | not in core Cetus. OpenMPC (Lee, Min, Eigenmann, PPoPP 2009, pp. 101–110), built on Cetus, translates existing OpenMP to CUDA: every parallel region with a work-sharing construct becomes a kernel region (§3.2.1); its interprocedural transfer optimizations were "applied manually" (§5) | none (OpenMPC offloads every kernel region) | OpenMP source | static |
 | ROSE AutoPar (LLNL) | yes | via semantic annotations | no | n/a | OpenMP source | static |
-| Par4All / PIPS | yes | yes (PIPS is interprocedural) | yes (CUDA/OpenCL) | [verify] | CUDA/OpenCL/OpenMP source | static, polyhedral |
+| Par4All / PIPS | yes | **yes**: summary effects, interprocedural preconditions and convex array regions (Creusillet & Irigoin, IJPP 1996) translated at call sites; regions also give the host/GPU transfers (§3.1-3.4, 4.3) | yes (CUDA/OpenCL) | GPU or not: an asymptotic comparison of a symbolic complexity polynomial with the regions' footprint polynomial, at compile time, run time or both (§4.1, described as possible; whether Par4All implements it is unverified). Not three-way, no measured machine constants | CUDA/OpenCL/OpenMP source | static (abstract interpretation over polyhedra) |
 | PPCG (2013) | yes (static-control parts only) | no | yes (CUDA) | none: always maps to GPU | CUDA source | static, polyhedral |
-| Polly-ACC (2016) | yes (SCoPs in IR) | no: its PDF relies on link-time optimization with heavy inlining to form one large SCoP | yes | heuristic, falls back to CPU [verify] | binary, not source | static, polyhedral |
+| Polly-ACC (2016) | yes (SCoPs in IR) | no: calls only after an optional inline-simplify cycle (§4.1); each function's SCoPs are mapped separately, a run-time library caching data across them (§5). LTO with heavy inlining is mentioned for lbm only as something that "may be possible" (§6.3) | yes | GPU or the (sequential) host code by a three-layer heuristic: >= 2 loops or >= 40 instructions; a parallel permutable band; >= 10·512² dynamic instructions, checked at run time when bounds are parametric (§4.6). No transfer term, no machine constants | binary, not source | static, polyhedral |
 | DiscoPoP | suggests candidates | dynamic (profiling) | not originally; newer versions may [verify] | n/a | hints for the programmer | **unsound** (profile-based) |
 | OpenMP Advisor (2023) + data-reuse tool (2020) | **no**: starts from existing kernels | n/a | yes | ML cost model (COMPOFF, MLP), must be trained on the target | OpenMP variants | n/a |
 | AutoParLLM / OMPGPT / OMPar (2023–24) | yes | none explicit | mostly CPU pragmas | none | OpenMP source | **no guarantee** (LLM output, validated by tests) |
@@ -25,13 +29,21 @@ The P05 row states where the tool stands now, and labels the Phase 1/2 targets a
 
 ## The gap P05 fills (one paragraph for the paper)
 
-Tools that *find* parallelism (Cetus, AutoPar, iPat/OMP) target CPU threads. The GPU-targeted
-derivatives such as OpenMPC translate existing OpenMP code to CUDA, and don't make a priced
-GPU/CPU/sequential decision per loop [verify: read the PPoPP 2009 paper]. Tools that *decide* about offloading (OpenMP Advisor/COMPOFF) assume
+Tools that *find* parallelism (Cetus, AutoPar, iPat/OMP) target CPU threads; Cetus (2009) has no
+interprocedural analysis. The GPU-targeted derivatives such as OpenMPC translate existing OpenMP code
+to CUDA, and turn every work-sharing region into a kernel, with no GPU/CPU/sequential decision. Tools that *decide* about offloading (OpenMP Advisor/COMPOFF) assume
 the parallel kernel already exists, and they use an ML model whose training mode runs on the target
 hardware (per the OpenMP Advisor abstract).
 Polyhedral GPU mappers (PPCG, Polly-ACC) are powerful within static-control loop nests, but they reason
-about function calls only after inlining (Polly-ACC: link-time optimization and heavy inlining). They emit CUDA or binaries rather than maintainable source.
+about function calls only after inlining (Polly-ACC: an optional inline cycle), and Polly-ACC's offload
+test is a fixed work threshold. They emit CUDA or binaries rather than maintainable source.
+**PIPS/Par4All is the closest prior work and must be credited plainly:** its convex array regions
+(1996) are interprocedural summaries translated at call sites, used both for parallelization and for
+GPU transfers, and its paper describes an asymptotic work-versus-footprint offload test. So
+call-site-aware summaries are not P05's novelty by themselves. What P05 adds is a measured, per-machine
+three-way choice (GPU, CPU threads, sequential) with closed-form run-time guards, run-time overlap
+checks that pick the GPU or the host version, output as standard OpenMP `target` offload rather than
+CUDA through a custom runtime, and an evaluation against expert OpenMP on applications.
 LLM-based parallelizers give no correctness guarantee. P05 combines static, conservative discovery that
 reasons across call boundaries with an explainable, analytic decision between GPU, CPU and sequential.
 Its output is standard, human-readable OpenMP. Evaluating it against expert hand-written OpenMP on real
@@ -73,6 +85,10 @@ no paper. Whether it does any interprocedural analysis is [verify]: read the cod
    P. Jouvelot, R. Keryell, P. Villalon. *PIPS Is not (just) Polyhedral Software: Adding GPU Code
    Generation in PIPS.* IMPACT 2011 (with CGO 2011), hal-00744312. PIPS's interprocedural analyses
    generate the host/GPU transfers. Par4All (github.com/Par4All/par4all) is no longer maintained.
+   **Read 2026-12-15.** The paper has no performance evaluation (it points to par4all.org); Par4All's
+   own results are in Amini et al., *Par4All: From Convex Array Regions to Heterogeneous Computing*,
+   IMPACT 2012 (not read). Interprocedural array regions: B. Creusillet, F. Irigoin, *Interprocedural
+   Array Region Analyses*, IJPP 24(6):513–546, 1996.
 10. **DiscoPoP.** Z. Li, R. Atre, Z. Ul-Huda, A. Jannesari, F. Wolf. *DiscoPoP: A Profiling Tool to
     Identify Parallelization Opportunities.* Tools for High Performance Computing 2014, Springer
     2015, pp. 37–54, doi:10.1007/978-3-319-16012-2_3. Also *Unveiling parallelization

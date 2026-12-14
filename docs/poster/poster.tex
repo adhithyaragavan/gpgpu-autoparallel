@@ -91,17 +91,17 @@ machine. Existing tools cover parts of this.
 \toprule
  & finds loops & across calls & GPU & priced choice & output \\
 \midrule
-Cetus, AutoPar, iPat/OMP & \checkmark & partly$^\dagger$ & -- & -- & OpenMP \\
-Par4All / PIPS & \checkmark & \checkmark & \checkmark & ?$^\dagger$ & CUDA, OpenCL \\
-PPCG, Polly-ACC & SCoPs & -- / inlining & \checkmark & -- / heuristic$^\dagger$ & CUDA, binary \\
+Cetus, AutoPar, iPat/OMP & \checkmark & -- / annot. / ?$^\dagger$ & -- & -- & OpenMP \\
+Par4All / PIPS & \checkmark & \checkmark & \checkmark & GPU or not: asymptotic & CUDA, OpenCL \\
+PPCG, Polly-ACC & SCoPs & -- / inlining & \checkmark & -- / work threshold & CUDA, binary \\
 OpenMP Advisor, COMPOFF & -- & -- & \checkmark & ML, trained on target & OpenMP \\
 LLMs (OMPar, \dots) & \checkmark & -- & mostly -- & -- & OpenMP, no guarantee \\
 \midrule
-\textbf{P05 (this work)} & \checkmark & \textbf{summaries} & \checkmark & \textbf{analytic, calibrated} &
+\textbf{P05 (this work)} & \checkmark & summaries & \checkmark & \textbf{3-way, calibrated} &
   \textbf{OpenMP} \\
 \bottomrule
 \end{tabular}\par
-\vspace{2mm}{\color{ink2}$^\dagger$ from the papers' abstracts; being confirmed against the full papers.}}
+\vspace{2mm}{\color{ink2}$^\dagger$ AutoPar and iPat/OMP from their abstracts; the other cells from the full papers.}}
 }
 
 \block{How P05 works}{
