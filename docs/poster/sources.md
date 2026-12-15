@@ -11,12 +11,10 @@ either way.
 | M4 PolyBench geomean, T10: P05 / Polly / GCC / every SAFE loop | 2.08 / 2.62 / 0.98 / 1.37 | RESULTS §1 "Over all kernels" (`eval/polybench/results/m4-large.csv`, tool of 2026-11-20; the current tool measured 2.24x in RESULTS §5, without Polly) |
 | M4: P05 bit-identical on 30; Polly not exact on 5 | `=` column; polly `~` on gesummv, syrk, cholesky, lu, `X` on ludcmp | RESULTS §1 per-kernel table (5 of the 30 have no P05 pragma) |
 | M4: P05 right on 27 of 30 at T10 | 27 | RESULTS §1 "decision vs measured best" (`summarize.py`: within 10% of min(clang-seq, p05-all)) |
-| T4 geomean: P05 / offload every SAFE loop | 1.40 / 0.91 | RESULTS §2 current ablation table (`eval/ablation/results/ablation-t4.csv`) |
-| T4 per kernel: durbin naive 0.014 (74x loss), heat-3d naive 0.19 / P05 2.17, mvt naive 4.57 / P05 1.85 | | `ablation-t4.csv`, seq time / variant time |
-| T4: naive > 1.1x P05 on 11 kernels (2mm, 3mm, mvt, correlation, covariance, gemver, symm, syrk, trmm, gramschmidt, adi) | | `ablation-t4.csv`, recomputed by the review |
-| T4: only 2mm and 3mm launch GPU kernels under P05 (geomean without them 1.34x) | gpu_launches > 0 | `ablation-t4.csv` |
+| T4 per kernel: durbin naive 0.013 (77x loss), all-cpu 0.17; heat-3d naive 0.22 / P05 2.41; mvt naive 4.10 / P05 1.78 | | `baseline-t4.csv`, seq time / variant time |
+| T4: naive > 1.1x P05 on 9 kernels (covariance, 2mm, 3mm, mvt, gemver, symm, syrk, trmm, adi); P05 GPU launches only on 2mm, 3mm | | `baseline-t4.csv` (`gpu_launches` column) |
+| T4 figure (`figures/t4.pdf`, `figures.py` t4()) | three strategies per kernel | `baseline-t4.csv` since 2026-12-15 (was `ablation-t4.csv`: 1.40 / 0.91, 74x, 11 kernels; same ranking, Kaggle noise ~12 % per kernel) |
 | T4 same session: P05 / every SAFE loop threaded / offload every SAFE loop | 1.41 / 1.20 / 0.90 | `eval/polybench/results/baseline-t4.csv` (Kaggle T4, 2026-12-15; rewrites embedded by `make_gpu_notebook.py --baseline` at 73a4fbb; `-callee-trips` leaves PolyBench byte-identical), geomean of seq time / variant time; it reproduces the ablation run's 1.40 / 0.91 |
-| T4 all-cpu: durbin 0.17x | seq 0.001798 s / p05-all-cpu 0.010359 s | `baseline-t4.csv` |
 | T4 ludcmp 2.42e-9; exact with `-Mvect=noassoc` | | RESULTS §2; NOTES.md (fp_diag, 5f8fa35) |
 | XSBench 4 of the expert's 5 `parallel for`; 0.95-0.99 on 4 configs; opt1 0.35-0.52 | | RESULTS §3 xsbench (`coverage.txt` counts `parallel for` constructs; the task sort is not one) |
 | CoMD (always -whole-program in `eval/comd/run.py`) 7/15 with -fp-reductions, 4/15 without; LJ 0.89-0.91 with fp; EAM 0.23-0.35 | | RESULTS §3 comd; without -whole-program: 2 (4 with fp), coverage.md |

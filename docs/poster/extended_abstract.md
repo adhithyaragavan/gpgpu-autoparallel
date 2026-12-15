@@ -63,11 +63,11 @@ Geomean speedups at 10 threads (November tool, run with Polly): P05 2.08x, Polly
 auto-parallelizer 0.98x, every SAFE loop parallel 1.37x. P05's choice is within 10% of the better of "sequential" and "every SAFE loop parallel" on 27 of 30
 kernels.
 
-**GPU (T4).** P05 reaches 1.40x over sequential `nvc`, against 0.91x for offloading every SAFE loop.
-P05 uses the GPU only on 2mm and 3mm; most of its gain is host threads, but not from threading
-everything: in one session, P05 1.41x, every SAFE loop threaded 1.20x (durbin 0.17x). Offloading
-everything loses up to 74x (durbin; heat-3d 0.19x, where P05 gets 2.17x). But it is faster on 11
-kernels, including 2mm, 3mm and mvt (4.57x vs 1.85x); finding them is the cost model's next step.
+**GPU (T4).** In one session, P05 reaches 1.41x over sequential `nvc`, against 1.20x for threading
+every SAFE loop and 0.90x for offloading it. P05 uses the GPU only on 2mm and 3mm; most of its gain is
+host threads, but chosen ones: threading everything leaves durbin at 0.17x. Offloading everything
+loses up to 77x (durbin; heat-3d 0.22x, where P05 gets 2.41x). But it is faster on 9 kernels,
+including 2mm, 3mm and mvt (4.10x vs 1.78x); finding them is the cost model's next step.
 
 **Applications vs experts.** In XSBench, P05 parallelizes 4 of the expert's 5 `parallel for` loops. It
 runs at 0.95-0.99 of expert speed on four of five configurations at 4 and 10 threads. The fifth

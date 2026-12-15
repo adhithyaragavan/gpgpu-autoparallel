@@ -162,7 +162,7 @@ Real guards are long pointer comparisons; abridged here.}
 }
 
 \block{Future work}{
-GPU pricing that takes the 11 T4 kernels where offloading wins, checked on applications the model
+GPU pricing that takes the 9 T4 kernels where offloading wins, checked on applications the model
 was not developed on (it was built on PolyBench). Coverage of opaque library callees, indirect
 subscripts and rows of 2D arrays passed to helpers. Data-centre GPUs, more applications, a full paper.
 
@@ -201,10 +201,10 @@ parallel'' on 27 of 30 kernels. LARGE inputs; tool of 2026-11-20, the run that i
 
 \block{GPU: a Tesla T4 node (4 vCPUs)}{
 \includegraphics[width=\linewidth]{figures/t4.pdf}
-\figcap{Offloading every SAFE loop loses up to 74x (durbin). P05 avoids those losses but offloads only
-2mm and 3mm, and offloading everything is faster on 11 kernels: \hl{finding those wins is the next step
-for the cost model}. Most of P05's gain here is host threads, yet threading every SAFE loop gives only 1.20x
-(P05 1.41x in the same session).}
+\figcap{One session. Offloading every SAFE loop loses up to 77x (durbin). P05 avoids those losses but
+offloads only 2mm and 3mm, and offloading everything is faster on 9 kernels: \hl{finding those wins is
+the next step for the cost model}. Most of P05's gain here is host threads, but chosen ones: threading
+every SAFE loop gives 1.20x.}
 }
 
 \block{Applications vs expert OpenMP}{

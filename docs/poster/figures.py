@@ -7,13 +7,13 @@ Every number is read from committed results (the same files eval/RESULTS.md
 cites; see docs/poster/sources.md), never typed in here:
   apps.svg         P05 speed relative to the expert's OpenMP, per configuration
                    (XSBench; CoMD with -fp-reductions), at 4 and 10 threads.
-  t4.svg           PolyBench on the T4: P05 vs offloading every SAFE loop,
-                   speedup over sequential nvc per kernel (log scale).
+  t4.svg           PolyBench on the T4: P05 vs threading and vs offloading every
+                   SAFE loop (one session), speedup over sequential nvc (log).
   correctness.svg  Share of wrong parallelizations: P05 vs learned tools.
 
 Static print figures (A0 poster): light surface only, no hover layer; the
 table view is eval/RESULTS.md. Colors are the dataviz reference palette's
-first two slots (blue, orange), which validate for all pairs, plus text inks.
+first three slots (blue, orange, aqua; marker shapes as a second cue), which validate for all pairs, plus text inks.
 """
 import csv
 import math
@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 EVAL = os.path.join(ROOT, "eval")
 OUT = os.path.join(HERE, "figures")
 
-BLUE, ORANGE = "#257de0", "#f47230"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 TEXT, TEXT2, GRID, AXIS, SURFACE = "#191919", "#666666", "#eeeeee", "#cccccc", "#ffffff"
 
 
@@ -113,20 +113,26 @@ def apps():
 
 
 def t4():
+    # One Kaggle session with all three strategies (eval/colab/baseline_t4.ipynb).
     t = {}
     order = []
-    for r in rows(os.path.join(EVAL, "ablation", "results", "ablation-t4.csv")):
+    for r in rows(os.path.join(EVAL, "polybench", "results", "baseline-t4.csv")):
         if r["status"] != "ok" or not r["time_s"]:
             continue
         if r["kernel"] not in order:
             order.append(r["kernel"])
         t[(r["kernel"], r["variant"])] = float(r["time_s"])
+    vs = ["p05", "p05-all-cpu", "p05-naive"]
     sp = {}
     for k in order:
-        if (k, "seq") in t and (k, "p05") in t and (k, "p05-naive") in t:
-            sp[k] = (t[(k, "seq")] / t[(k, "p05")], t[(k, "seq")] / t[(k, "p05-naive")])
-    ks = sorted(sp, key=lambda k: sp[k][1])  # by offload-everything speedup
-    geo = [math.exp(sum(math.log(sp[k][i]) for k in ks) / len(ks)) for i in (0, 1)]
+        if (k, "seq") in t and all((k, v) in t for v in vs):
+            sp[k] = tuple(t[(k, "seq")] / t[(k, v)] for v in vs)
+    ks = sorted(sp, key=lambda k: sp[k][2])  # by offload-everything speedup
+    geo = [math.exp(sum(math.log(sp[k][i]) for k in ks) / len(ks)) for i in range(3)]
+    # (label, color, marker, z): P05 on top; shapes keep the three apart in print and for CVD.
+    series = [(f"P05, cost model (geomean {geo[0]:.2f}x)", BLUE, "o", 5),
+              (f"thread every SAFE loop ({geo[1]:.2f}x)", AQUA, "s", 4),
+              (f"offload every SAFE loop ({geo[2]:.2f}x)", ORANGE, "D", 3)]
 
     fig, ax = plt.subplots(figsize=(7.2, 0.16 * len(ks) + 1.3), dpi=200)
     style(ax)
@@ -134,12 +140,10 @@ def t4():
     n = len(ks)
     for j, k in enumerate(ks):
         y = n - 1 - j
-        g, a = sp[k]
-        ax.plot([min(g, a), max(g, a)], [y, y], color=AXIS, linewidth=2, zorder=1)
-        ax.plot(a, y, "o", markersize=7, markerfacecolor=ORANGE, markeredgecolor=SURFACE,
-                markeredgewidth=1.5, zorder=3)
-        ax.plot(g, y, "o", markersize=7, markerfacecolor=BLUE, markeredgecolor=SURFACE,
-                markeredgewidth=1.5, zorder=4)
+        ax.plot([min(sp[k]), max(sp[k])], [y, y], color=AXIS, linewidth=2, zorder=1)
+        for i, (_, c, m, z) in enumerate(series):
+            ax.plot(sp[k][i], y, m, markersize=7 if m != "D" else 6, markerfacecolor=c,
+                    markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=z)
     ax.axvline(1.0, color=TEXT2, linewidth=1, linestyle=(0, (3, 3)), zorder=0)
     ax.set_yticks(range(n))
     ax.set_yticklabels(list(reversed(ks)), fontsize=8)
@@ -150,10 +154,11 @@ def t4():
     ax.set_xlim(0.007, 5)
     ax.set_ylim(-0.6, n - 0.2)
     ax.set_xlabel("speedup over sequential nvc -O3 (log scale; < 1 = slower)", color=TEXT2)
-    dot_legend(ax, [(f"P05, cost model (geomean {geo[0]:.2f}x)", BLUE),
-                    (f"offload every SAFE loop ({geo[1]:.2f}x)", ORANGE)],
-               ncol=1, fontsize=9, loc="lower left", bbox_to_anchor=(-0.02, 1.0))
-    ax.set_title("PolyBench/C LARGE, Tesla T4 + 4 vCPUs", loc="right", fontsize=9,
+    handles = [plt.Line2D([], [], linestyle="none", marker=m, markersize=7, markerfacecolor=c,
+                          markeredgecolor=SURFACE, label=l) for l, c, m, _ in series]
+    ax.legend(handles=handles, ncol=1, fontsize=9, loc="lower left", bbox_to_anchor=(-0.02, 1.0),
+              frameon=False, labelcolor=TEXT, handletextpad=0.3, borderaxespad=0)
+    ax.set_title("PolyBench/C LARGE, Tesla T4 + 4 vCPUs, one session", loc="right", fontsize=9,
                  color=TEXT2, y=1.0)
     fig.tight_layout()
     save(fig, "t4")
