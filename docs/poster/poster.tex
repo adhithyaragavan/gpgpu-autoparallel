@@ -203,7 +203,8 @@ parallel'' on 27 of 30 kernels. LARGE inputs; tool of 2026-11-20, the run that i
 \includegraphics[width=\linewidth]{figures/t4.pdf}
 \figcap{Offloading every SAFE loop loses up to 74x (durbin). P05 avoids those losses but offloads only
 2mm and 3mm, and offloading everything is faster on 11 kernels: \hl{the model is too cautious with the
-GPU}, and most of P05's gain here is host threads.}
+GPU}. Most of P05's gain here is host threads, yet threading every SAFE loop gives only 1.20x
+(P05 1.41x in the same session).}
 }
 
 \block{Applications vs expert OpenMP}{

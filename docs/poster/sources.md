@@ -1,9 +1,9 @@
 # Where every number in the poster texts comes from
 
 Check this table before changing a number in `abstract.md` or `extended_abstract.md`. Sections refer
-to `eval/RESULTS.md` (regenerate with `python3 eval/report.py`). Word counts (2026-12-08, after the review): abstract
-236 (`wc -w`; 247 when hyphens and slashes split words); extended abstract 962 with title and
-references (997 split). The call does not say whether references count, so the total stays under 1000
+to `eval/RESULTS.md` (regenerate with `python3 eval/report.py`). Word counts (2026-12-15, after adding the all-cpu baseline): abstract
+238 (`wc -w`; 249 when hyphens and slashes split words); extended abstract 963 with title and
+references (998 split). The call does not say whether references count, so the total stays under 1000
 either way.
 
 | claim | value | source |
@@ -15,7 +15,8 @@ either way.
 | T4 per kernel: durbin naive 0.014 (74x loss), heat-3d naive 0.19 / P05 2.17, mvt naive 4.57 / P05 1.85 | | `ablation-t4.csv`, seq time / variant time |
 | T4: naive > 1.1x P05 on 11 kernels (2mm, 3mm, mvt, correlation, covariance, gemver, symm, syrk, trmm, gramschmidt, adi) | | `ablation-t4.csv`, recomputed by the review |
 | T4: only 2mm and 3mm launch GPU kernels under P05 (geomean without them 1.34x) | gpu_launches > 0 | `ablation-t4.csv` |
-| T4 time over the faster pure strategy (regret) 1.09 vs 1.68 | | RESULTS §7, t4 table (always-parallel = p05-naive) |
+| T4 same session: P05 / every SAFE loop threaded / offload every SAFE loop | 1.41 / 1.20 / 0.90 | `eval/polybench/results/baseline-t4.csv` (Kaggle T4, 2026-12-15; rewrites embedded by `make_gpu_notebook.py --baseline` at 73a4fbb; `-callee-trips` leaves PolyBench byte-identical), geomean of seq time / variant time; it reproduces the ablation run's 1.40 / 0.91 |
+| T4 all-cpu: durbin 0.17x | seq 0.001798 s / p05-all-cpu 0.010359 s | `baseline-t4.csv` |
 | T4 ludcmp 2.42e-9; exact with `-Mvect=noassoc` | | RESULTS §2; NOTES.md (fp_diag, 5f8fa35) |
 | XSBench 4 of the expert's 5 `parallel for`; 0.95-0.99 on 4 configs; opt1 0.35-0.52 | | RESULTS §3 xsbench (`coverage.txt` counts `parallel for` constructs; the task sort is not one) |
 | CoMD (always -whole-program in `eval/comd/run.py`) 7/15 with -fp-reductions, 4/15 without; LJ 0.89-0.91 with fp; EAM 0.23-0.35 | | RESULTS §3 comd; without -whole-program: 2 (4 with fp), coverage.md |
@@ -60,8 +61,13 @@ in `docs/related_work.md`. Two were added for the poster; checked 2026-12-15:
   overlap checks, standard OpenMP output, expert comparison). PIPS's offload test (§4.1 of the IMPACT
   2011 paper) is "described"; the poster's "GPU or not: asymptotic" is that description, not a claim
   that Par4All ships it.
-- No T4 all-cpu (threads only) baseline exists yet; a reviewer may ask whether threading every SAFE
-  loop does as well as P05 there. `eval/colab/baseline_t4.ipynb` measures it (with naive, one session).
+- T4 all-cpu baseline (`eval/colab/baseline_t4.ipynb`, one session with seq, seq-mp, gated, naive):
+  threading every SAFE loop gives 1.20x against P05's 1.41x. It is faster than P05 by >= 1.1x on 5
+  kernels (doitgen, symm, syrk, gramschmidt, adi: the strided mispredictions) and slower by >= 1.1x on
+  8 (2mm and 3mm, where P05 uses the GPU, plus correlation, covariance, atax, syr2k, durbin, jacobi-1d).
+  P05 slows atax, lu, ludcmp and jacobi-1d by 0.75-0.88x, as `seq-mp` (sequential built with `-mp`)
+  does on lu (0.75x) and jacobi-1d (0.77x): nvc's OpenMP build, not P05's choices. The extended
+  abstract dropped the regret sentence (1.09 vs 1.68, RESULTS §7) to make room.
 - Polly is not called wrong: four of its five differences are within tolerance (`~`), one differs.
 - Related-work claims marked [verify] in `docs/related_work.md` are not used, except those taken from
   abstracts (OpenMP Advisor: trained on the target).
