@@ -58,7 +58,7 @@ gpt-oss-120b on 15%, mostly through shared inner counters only Archer exposed. I
 it proved.
 
 **CPU (M4).** P05's output is bit-identical to sequential on all 30 kernels; Polly's is not on 5.
-Geomean speedups at 10 threads (November tool, run with Polly): P05 2.08x, Polly 2.62x, GCC's
+Geomean speedups at 10 threads (November tool, with Polly): P05 2.08x, Polly 2.62x, GCC's
 auto-parallelizer 0.98x, every SAFE loop parallel 1.37x. P05's choice is within 10% of the better of "sequential" and "every SAFE loop parallel" on 27 of 30
 kernels.
 
