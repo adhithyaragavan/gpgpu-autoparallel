@@ -2,8 +2,8 @@
 
 Check this table before changing a number in `abstract.md` or `extended_abstract.md`. Sections refer
 to `eval/RESULTS.md` (regenerate with `python3 eval/report.py`). Word counts (2026-12-15, after adding the all-cpu baseline): abstract
-237 (`wc -w`; 248 when hyphens and slashes split words); extended abstract 962 with title and
-references (997 split). T4 GPU misses are framed as future work, not a limitation (mentor, 2026-12-15). The call does not say whether references count, so the total stays under 1000
+237 (`wc -w`; 249 when hyphens and slashes split words); extended abstract 966 with title and
+references (999 split). T4 GPU misses are framed as future work, not a limitation (mentor, 2026-12-15). The call does not say whether references count, so the total stays under 1000
 either way.
 
 | claim | value | source |
@@ -12,7 +12,7 @@ either way.
 | M4: P05 bit-identical on 30; Polly not exact on 5 | `=` column; polly `~` on gesummv, syrk, cholesky, lu, `X` on ludcmp | RESULTS §1 per-kernel table (5 of the 30 have no P05 pragma) |
 | M4: P05 right on 27 of 30 at T10 | 27 | RESULTS §1 "decision vs measured best" (`summarize.py`: within 10% of min(clang-seq, p05-all)) |
 | T4 per kernel: durbin naive 0.013 (77x loss), all-cpu 0.17; heat-3d naive 0.22 / P05 2.41; mvt naive 4.10 / P05 1.78 | | `baseline-t4.csv`, seq time / variant time |
-| T4: naive > 1.1x P05 on 9 kernels (covariance, 2mm, 3mm, mvt, gemver, symm, syrk, trmm, adi); P05 GPU launches only on 2mm, 3mm | | `baseline-t4.csv` (`gpu_launches` column) |
+| T4: naive > 1.1x P05 on 9 kernels (texts say "by >10%"; without a threshold naive is faster on 12) (covariance, 2mm, 3mm, mvt, gemver, symm, syrk, trmm, adi); P05 GPU launches only on 2mm, 3mm | | `baseline-t4.csv` (`gpu_launches` column) |
 | T4 figure (`figures/t4.pdf`, `figures.py` t4()) | three strategies per kernel | `baseline-t4.csv` since 2026-12-15 (was `ablation-t4.csv`: 1.40 / 0.91, 74x, 11 kernels; same ranking, Kaggle noise ~12 % per kernel) |
 | T4 same session: P05 / every SAFE loop threaded / offload every SAFE loop | 1.41 / 1.20 / 0.90 | `eval/polybench/results/baseline-t4.csv` (Kaggle T4, 2026-12-15; rewrites embedded by `make_gpu_notebook.py --baseline` at 73a4fbb; `-callee-trips` leaves PolyBench byte-identical), geomean of seq time / variant time; it reproduces the ablation run's 1.40 / 0.91 |
 | T4 ludcmp 2.42e-9; exact with `-Mvect=noassoc` | | RESULTS §2; NOTES.md (fp_diag, 5f8fa35) |
@@ -71,3 +71,11 @@ in `docs/related_work.md`. Two were added for the poster; checked 2026-12-15:
   abstracts (OpenMP Advisor: trained on the target).
 - PolyBench offers no interprocedural test (its kernels make no calls; `-ipa=coarse` changes nothing
   there), so the case for the summaries rests on XSBench and CoMD.
+- Fact-check 2026-12-15 (second review, every number recomputed from raw files, ~75 claims): no number
+  contradicted. Fixed: ">10%" on the 9 T4 kernels; "no wrong parallelization found", "53 PolyBench
+  pragma groups"; PIPS "describes" gating; table footnote (only Cetus, PIPS, Polly-ACC read in full;
+  iPat/OMP interactive); PIPS output includes OpenMP; GCC 30/30 exact vs gcc -O3; "every rule beyond
+  the core tests" (all-rules-off includes -ipa=coarse); ludcmp 2-5e-9; report lines 8:3/12:3 match the
+  listing; references added (Polly PPL 2012, PolyBench/C Pouchet & Yuki 2016, CoMD ExMatEx, gpt-oss
+  model card arXiv:2508.10925, OMPar arXiv:2409.14771); gpt-oss-120b named (116.8B parameters).
+  symm under offload-everything is within 2.2e-16 (tolerance): now named in the exactness exception.

@@ -5134,3 +5134,18 @@ with OFFLOAD=1, naive and gated).
 
 The ablation scripts have no `-callee-trips` / `-outer-wins` row. PolyBench (no calls) is
 byte-identical either way, so the recorded tables stand.
+
+## 2026-12-15: poster T4 figure from the one-session baseline; second fact-check
+
+The T4 figure (`docs/poster/figures.py` t4()) now reads `eval/polybench/results/baseline-t4.csv` and
+shows three strategies per kernel (P05, every SAFE loop threaded, every SAFE loop offloaded), so no
+plot mixes Kaggle sessions. The texts quote that run: 1.41x / 1.20x / 0.90x, 77x worst loss
+(durbin), offloading everything faster by >10% on 9 kernels (the earlier ablation run gave 1.40x /
+0.91x, 74x, 11; same ranking, ~12 % per-kernel Kaggle noise). The mentor's advice (2026-12-15): the
+T4 GPU misses are future work, not a limitation; the poster block is now "Future work".
+
+A second fact-check recomputed ~75 claims from the raw files: no number contradicted; 2 overclaims,
+2 unsupported claims and 9 nits fixed (list in `docs/poster/sources.md`). It also confirmed that
+today's tool reproduces the T4 notebook's 90 rewrites, the correctness run's pragma sets and the
+poster example byte for byte. `docs/poster/abstract.md` is tracked now (`.gitignore` rule anchored
+to `/ABSTRACT.md`).

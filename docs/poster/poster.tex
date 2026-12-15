@@ -92,7 +92,7 @@ machine. Existing tools cover parts of this.
  & finds loops & across calls & GPU & priced choice & output \\
 \midrule
 Cetus, AutoPar, iPat/OMP & \checkmark & -- / annot. / ?$^\dagger$ & -- & -- & OpenMP \\
-Par4All / PIPS & \checkmark & \checkmark & \checkmark & GPU or not: asymptotic & CUDA, OpenCL \\
+Par4All / PIPS & \checkmark & \checkmark & \checkmark & GPU or not: asymptotic & CUDA, OpenCL, OpenMP \\
 PPCG, Polly-ACC & SCoPs & -- / inlining & \checkmark & -- / work threshold & CUDA, binary \\
 OpenMP Advisor, COMPOFF & -- & -- & \checkmark & ML, trained on target & OpenMP \\
 LLMs (OMPar, \dots) & \checkmark & -- & mostly -- & -- & OpenMP, no guarantee \\
@@ -101,7 +101,8 @@ LLMs (OMPar, \dots) & \checkmark & -- & mostly -- & -- & OpenMP, no guarantee \\
   \textbf{OpenMP} \\
 \bottomrule
 \end{tabular}\par
-\vspace{2mm}{\color{ink2}$^\dagger$ AutoPar and iPat/OMP from their abstracts; the other cells from the full papers.}}
+\vspace{2mm}{\color{ink2}$^\dagger$ iPat/OMP is interactive. Cetus, Par4All/PIPS and Polly-ACC from the full papers; the other rows
+from their abstracts.}}
 }
 
 \block{How P05 works}{
@@ -151,7 +152,7 @@ strided walks, GPU occupancy. Run-time trip counts become thresholds in
 \lstinputlisting{listings/input.c}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.50\linewidth}
-\textbf{P05's report} (excerpt, T4 model)
+\textbf{P05's report} (abridged, T4 model)
 \lstinputlisting[language={}]{listings/report.txt}
 \textbf{Output}
 \lstinputlisting{listings/output.c}
@@ -162,7 +163,7 @@ Real guards are long pointer comparisons; abridged here.}
 }
 
 \block{Future work}{
-GPU pricing that takes the 9 T4 kernels where offloading wins, checked on applications the model
+GPU pricing that takes the 9 T4 kernels where offloading wins by >10\%, checked on applications the model
 was not developed on (it was built on PolyBench). Coverage of opaque library callees, indirect
 subscripts and rows of 2D arrays passed to helpers. Data-centre GPUs, more applications, a full paper.
 
@@ -171,14 +172,15 @@ subscripts and rows of 2D arrays passed to helpers. Data-centre GPUs, more appli
 Cetus: Dave et al., IEEE Computer 2009. AutoPar: Liao et al., IJPP 2010. iPat/OMP: Ishihara et al.,
 IEICE 2006. Par4All/PIPS: Amini et al., IMPACT 2011. PPCG: Verdoolaege et al., TACO 2013. Polly-ACC:
 Grosser, Hoefler, ICS 2016. OpenMP Advisor: Mishra et al., IWOMP 2023. COMPOFF: Mishra et al., IPDPSW
-2022. OMPar: Kadosh et al., 2024. Archer: Atzeni et al., IPDPS 2016. XSBench: Tramm et al., PHYSOR 2014.
+2022. OMPar: Kadosh et al., arXiv 2024. Archer: Atzeni et al., IPDPS 2016. XSBench: Tramm et al., PHYSOR 2014. Polly: Grosser et al., PPL 2012. PolyBench/C: Pouchet, Yuki, 2016.
+CoMD: ExMatEx. gpt-oss: OpenAI, arXiv 2025.
 \par}
 }
 
 
 \column{0.5}
 
-\block{Correct: no wrong parallelization}{
+\block{Correct: no wrong parallelization found}{
 \includegraphics[width=\linewidth]{figures/correctness.pdf}
 \figcap{PolyBench/C kernels. P05 rewrites only loops it proved, so its zero is over its own loops;
 learned tools are judged on the loops they chose. gpt-oss-120b's errors are mostly shared inner
@@ -192,17 +194,17 @@ counters that only the race detector exposed.}
 geomean over 30 kernels, 10 threads & \textbf{P05} & Polly & GCC autopar & every SAFE loop \\
 \midrule
 speedup over clang -O3 & \textbf{2.08x} & 2.62x & 0.98x & 1.37x \\
-output bit-identical to sequential & \textbf{30 / 30} & 25 / 30 & -- & 30 / 30 \\
+output bit-identical to sequential & \textbf{30 / 30} & 25 / 30 & 30 / 30$^\ast$ & 30 / 30 \\
 \bottomrule
 \end{tabular}}
 \figcap{P05's per-loop choice is within 10\% of the better of ``sequential'' and ``every SAFE loop
-parallel'' on 27 of 30 kernels. LARGE inputs; tool of 2026-11-20, the run that includes Polly.}
+parallel'' on 27 of 30 kernels. LARGE inputs; tool of 2026-11-20, the run that includes Polly. $^\ast$GCC against gcc -O3.}
 }
 
 \block{GPU: a Tesla T4 node (4 vCPUs)}{
 \includegraphics[width=\linewidth]{figures/t4.pdf}
 \figcap{One session. Offloading every SAFE loop loses up to 77x (durbin). P05 avoids those losses but
-offloads only 2mm and 3mm, and offloading everything is faster on 9 kernels: \hl{finding those wins is
+offloads only 2mm and 3mm, and offloading everything is faster by >10\% on 9 kernels: \hl{finding those wins is
 the next step for the cost model}. Most of P05's gain here is host threads, but chosen ones: threading
 every SAFE loop gives 1.20x.}
 }
@@ -215,7 +217,7 @@ expert's 5 \texttt{parallel for} loops (opt1 also times the expert's task-parall
 
 \vspace{4mm}
 \hl{Ablations.} Replacing the summaries with whole-function side-effect flags loses \textbf{all four}
-XSBench expert loops; with every application rule off, matched loops fall 4$\to$0 (XSBench) and
+XSBench expert loops; with every rule beyond the core tests off, matched loops fall 4$\to$0 (XSBench) and
 7$\to$2 (CoMD). Pricing inner loops of unknown trip count as one iteration more than halves the M4
 geomean (2.24x$\to$1.05x).
 }

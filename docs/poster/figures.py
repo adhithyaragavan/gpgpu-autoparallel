@@ -202,7 +202,7 @@ def correctness():
     ax.set_xlabel("wrong / (wrong + correct) pragma groups\n"
                   "(exact outputs at 2/8/16 threads; Archer race detector at 4)",
                   color=TEXT2, fontsize=9)
-    ax.set_title("PolyBench/C kernels (MEDIUM, CPU pragmas); LLM counts: means over 3 samples", loc="right",
+    ax.set_title("PolyBench/C kernels (MEDIUM, CPU pragmas); gpt-oss counts: means over 3 samples", loc="right",
                  fontsize=9, color=TEXT2)
     fig.tight_layout()
     save(fig, "correctness")
