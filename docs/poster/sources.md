@@ -38,7 +38,7 @@ either way.
 portrait (841 x 1189 mm). The code panel's listings are in `listings/`, cut from
 `example/report-kaggle-t4.txt` and `example/example.omp.c` (made by
 `build/p05tool -rewrite -machine=machine/kaggle-t4.json example.c`); the emitted guard is abridged
-to `<y, x apart>`. AUTHOR NAME / AFFILIATION / EMAIL are placeholders. The comparison table's
+to `<y, x apart>`. Author, affiliation (NITK) and email filled in 2026-12-15. The comparison table's
 dagger cell (AutoPar, iPat/OMP) is still [verify] in `docs/related_work.md`; the other related-work
 cells come from the full papers, read 2026-12-15 (sections cited there).
 
