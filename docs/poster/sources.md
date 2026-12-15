@@ -2,8 +2,8 @@
 
 Check this table before changing a number in `abstract.md` or `extended_abstract.md`. Sections refer
 to `eval/RESULTS.md` (regenerate with `python3 eval/report.py`). Word counts (2026-12-15, after adding the all-cpu baseline): abstract
-238 (`wc -w`; 249 when hyphens and slashes split words); extended abstract 963 with title and
-references (998 split). The call does not say whether references count, so the total stays under 1000
+237 (`wc -w`; 248 when hyphens and slashes split words); extended abstract 962 with title and
+references (997 split). T4 GPU misses are framed as future work, not a limitation (mentor, 2026-12-15). The call does not say whether references count, so the total stays under 1000
 either way.
 
 | claim | value | source |
