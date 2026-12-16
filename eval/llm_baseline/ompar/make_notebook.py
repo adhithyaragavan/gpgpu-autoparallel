@@ -3,8 +3,8 @@
 
     python3 eval/llm_baseline/ompar/make_notebook.py
 
-The repository is private, so the notebook carries both files itself. Run
-this again after changing either.
+The notebook carries both files itself, so it needs nothing from the
+repository at run time. Run this again after changing either.
 """
 import json
 import os

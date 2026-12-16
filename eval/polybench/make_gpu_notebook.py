@@ -16,10 +16,11 @@
                        # -policy all-cpu and naive in one session (Phase 4), see BASELINES
 
 Runs p05tool on every kernel with -machine (default machine/kaggle-t4.json), gated and
--policy naive, and embeds the rewrites and gpu_run.py in the notebook (the
-repository is private, so the notebook can't clone it; it fetches PolyBench
-itself at the commit fetch_polybench.sh pins). Run this again after
-changing the tool, the machine file or gpu_run.py.
+-policy naive, and embeds the rewrites and gpu_run.py in the notebook, so it
+needs nothing from the repository at run time and runs the exact rewrites
+committed with it (it fetches PolyBench itself at the commit
+fetch_polybench.sh pins). Run this again after changing the tool, the
+machine file or gpu_run.py.
 
 The rewrites hold the dataset's array sizes as constants (map sections such
 as `A[i:1][0:1900]`), so they are only valid at the dataset they were made for.

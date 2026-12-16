@@ -5,8 +5,8 @@
     python3 eval/calibrate/make_notebook.py --sweep
                     # eval/colab/colwalk_sweep.ipynb: colwalk_sweep.c (Phase 3.2)
 
-The repository is private, so the notebook can't clone it: it carries both
-files itself. Run this again after changing either.
+The notebook carries both files itself, so it needs nothing from the
+repository at run time. Run this again after changing either.
 """
 import base64
 import gzip
