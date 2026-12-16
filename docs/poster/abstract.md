@@ -20,6 +20,6 @@ geomean speedup (Polly 2.62x, GCC's auto-parallelizer 0.98x). On a Tesla T4 node
 safe loop 1.20x and offloading it 0.90x; offloading loses up to 77x, but wins by >10% on 9 kernels, a
 target for future GPU pricing. On XSBench, P05 parallelizes 4 of the expert's 5 parallel loops, at
 0.95-0.99 of expert speed on four of five configurations, and all four need the call-site-aware
-summaries. On CoMD it matches 7 of 15 expert loops (whole program, FP reductions enabled). In 53
+summaries. On CoMD it matches 9 of 15 expert loops (whole program, FP reductions enabled). In 53
 PolyBench pragma groups it makes no wrong parallelization (Archer race detector, exact outputs); OMPar
 is wrong on 36-48% of its groups and gpt-oss-120b on 15%.

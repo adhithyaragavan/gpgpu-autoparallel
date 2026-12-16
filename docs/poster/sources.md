@@ -17,12 +17,12 @@ either way.
 | T4 same session: P05 / every SAFE loop threaded / offload every SAFE loop | 1.41 / 1.20 / 0.90 | `eval/polybench/results/baseline-t4.csv` (Kaggle T4, 2026-12-15; rewrites embedded by `make_gpu_notebook.py --baseline` at 73a4fbb; `-callee-trips` leaves PolyBench byte-identical), geomean of seq time / variant time; it reproduces the ablation run's 1.40 / 0.91 |
 | T4 ludcmp 2.42e-9; exact with `-Mvect=noassoc` | | RESULTS §2; NOTES.md (fp_diag, 5f8fa35) |
 | XSBench 4 of the expert's 5 `parallel for`; 0.95-0.99 on 4 configs; opt1 0.35-0.52 | | RESULTS §3 xsbench (`coverage.txt` counts `parallel for` constructs; the task sort is not one) |
-| CoMD (always -whole-program in `eval/comd/run.py`) 7/15 with -fp-reductions, 4/15 without; LJ 0.89-0.91 with fp; EAM 0.23-0.35 | | RESULTS §3 comd; without -whole-program: 2 (4 with fp), coverage.md |
+| CoMD (always -whole-program in `eval/comd/run.py`) 9/15 with -fp-reductions, 6/15 without; LJ 0.94-0.95 with fp; EAM 0.25-0.36 | | RESULTS §3 comd (`eval/comd/results/m4.csv`, re-timed 2026-12-16 with `-row-args`, load 3-5 as before; was 7/15, 4/15, 0.89-0.91, 0.23-0.35); without -whole-program: 3 (5 with fp), coverage.md |
 | Output checks: PolyBench exact `%a`; XSBench checksum; CoMD energies to 1e-9 | | `eval/polybench/`, `eval/xsbench/run.py`, `eval/comd/run.py` docstrings |
 | Archer + exact: P05 0 wrong / 53 groups; OMPar 48% / 36%; gpt-oss-120b 15% | rate = wrong / (wrong + correct), as `eval/llm_baseline/summarize.py` defines it (nested-wrong, fp-sensitive and non-compiling groups are outside it, which favours OMPar: over all groups OMPar-long is 61/138 = 44%) | RESULTS §8. MEDIUM, P05 with `-policy all-cpu -cpu-branches=off`; exact outputs at 2/8/16 threads, Archer at 4; P05 rows from tool 284222f (2026-11-20), not re-run since |
 | ipa=coarse: XSBench expert 4 -> 0 | | RESULTS §4 static ablations |
 | iter-locals off: XSBench 1 of 5, 0.16-0.34 of expert | | RESULTS §4 / §5 (loaded machine, load 2.3-2.6) |
-| all rules off: expert XSBench 4 -> 0, CoMD+fp 7 -> 2 | | RESULTS §4 ("all rules off" row) |
+| all rules off: expert XSBench 4 -> 0, CoMD+fp 9 -> 2 (7 -> 2 before -row-args, 2026-12-16) | | RESULTS §4 ("all rules off" row; `-row-args=off` is in it) |
 | symbolic-trips off: M4 2.24x -> 1.05x (current tool, T10) | | RESULTS §5 (`timing-m4.md`) |
 
 ## Figures
@@ -53,7 +53,7 @@ in `docs/related_work.md`. Two were added for the poster; checked 2026-12-15:
 
 ## Claims deliberately not made
 
-- No "within x% of expert" over both applications: CoMD EAM is 0.23-0.35 of expert.
+- No "within x% of expert" over both applications: CoMD EAM is 0.25-0.36 of expert.
 - No novelty claim for the summaries alone: PIPS's convex array regions (1996) are call-site-translated
   summaries too. The texts claim the combination (calibrated three-way choice, run-time guards and
   overlap checks, standard OpenMP output, expert comparison). PIPS's offload test (§4.1 of the IMPACT

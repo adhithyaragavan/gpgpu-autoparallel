@@ -164,8 +164,8 @@ Real guards are long pointer comparisons; abridged here.}
 
 \block{Future work}{
 GPU pricing that takes the 9 T4 kernels where offloading wins by >10\%, checked on applications the model
-was not developed on (it was built on PolyBench). Coverage of opaque library callees, indirect
-subscripts and rows of 2D arrays passed to helpers. Data-centre GPUs, more applications, a full paper.
+was not developed on (it was built on PolyBench). Coverage of opaque library callees and indirect
+subscripts. Data-centre GPUs, more applications, a full paper.
 
 \vspace{4mm}
 {\color{ink2}\fontsize{18}{22}\selectfont
@@ -212,13 +212,13 @@ every SAFE loop gives 1.20x.}
 \block{Applications vs expert OpenMP}{
 \includegraphics[width=\linewidth]{figures/apps.pdf}
 \figcap{Expert pragmas stripped, P05 run, compared with the expert's version. XSBench: 4 of the
-expert's 5 \texttt{parallel for} loops (opt1 also times the expert's task-parallel sort). CoMD: 7 of
+expert's 5 \texttt{parallel for} loops (opt1 also times the expert's task-parallel sort). CoMD: 9 of
 15 (whole program, FP reductions; EAM's force loops missed).}
 
 \vspace{4mm}
 \hl{Ablations.} Replacing the summaries with whole-function side-effect flags loses \textbf{all four}
 XSBench expert loops; with every rule beyond the core tests off, matched loops fall 4$\to$0 (XSBench) and
-7$\to$2 (CoMD). Pricing inner loops of unknown trip count as one iteration more than halves the M4
+9$\to$2 (CoMD). Pricing inner loops of unknown trip count as one iteration more than halves the M4
 geomean (2.24x$\to$1.05x).
 }
 

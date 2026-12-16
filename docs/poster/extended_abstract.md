@@ -71,15 +71,15 @@ including 2mm, 3mm and mvt (4.10x vs 1.78x); finding them is the cost model's ne
 **Applications vs experts.** In XSBench, P05 parallelizes 4 of the expert's 5 `parallel for` loops. It
 runs at 0.95-0.99 of expert speed on four of five configurations at 4 and 10 threads. The fifth
 (0.35-0.52) times the expert's task-parallel sort, outside P05's scope. CoMD is analysed
-whole-program. P05 matches 7 of its 15 expert loops with FP reductions enabled (4 without). With them
-it reaches 0.89-0.91 of expert speed on Lennard-Jones, but 0.23-0.35 on EAM, whose force loops it
+whole-program. P05 matches 9 of its 15 expert loops with FP reductions enabled (6 without). With them
+it reaches 0.94-0.95 of expert speed on Lennard-Jones, but 0.25-0.36 on EAM, whose force loops it
 misses.
 
 **Ablations.**
 - Replacing the summaries with whole-function side-effect flags loses all four XSBench expert loops.
 - Without the rule for objects declared in the loop body, XSBench keeps one, at 0.16-0.34 of expert
   speed.
-- With every rule beyond the core tests off, matched expert loops fall from 4 to 0 (XSBench) and 7 to 2 (CoMD).
+- With every rule beyond the core tests off, matched expert loops fall from 4 to 0 (XSBench) and 9 to 2 (CoMD).
 - Pricing inner loops of unknown trip count as one iteration more than halves the M4 geomean (2.24x
   to 1.05x, current tool).
 
