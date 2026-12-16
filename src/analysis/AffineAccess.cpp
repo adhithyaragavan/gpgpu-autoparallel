@@ -117,6 +117,18 @@ static llvm::cl::opt<OnOff> FlagSiblingRanges(
         clEnumValN(OnOff::Off, "off", "no bound (ablation baseline)")),
     llvm::cl::init(OnOff::On), llvm::cl::cat(optionCategory()));
 
+static llvm::cl::opt<OnOff> FlagRowArgs(
+    "row-args",
+    llvm::cl::desc("A call argument that points into a row of a true "
+                   "multi-dimensional array, `A[i]` or `&A[i][c]` (Phase 4)"),
+    llvm::cl::values(
+        clEnumValN(OnOff::On, "on",
+                   "the callee's p[k] is A[i][c + k] (default)"),
+        clEnumValN(OnOff::Off, "off",
+                   "such an argument can't be named (ablation baseline)")),
+    llvm::cl::init(OnOff::On), llvm::cl::cat(optionCategory()));
+
+bool rowArgsFromFlags() { return FlagRowArgs == OnOff::On; }
 bool triRangesFromFlags() { return FlagTriRanges == OnOff::On; }
 bool siblingRangesFromFlags() { return FlagSiblingRanges == OnOff::On; }
 bool fieldScalarsFromFlags() { return FlagFieldScalars == OnOff::On; }
@@ -1728,6 +1740,7 @@ private:
       A.Why = Poison;
       A.RowIndex.reset();
       A.RowLength = nullptr;
+      A.RowOf.clear(); // RowDims stays: see arrayRowArg
     }
     return A;
   }
@@ -1760,6 +1773,8 @@ private:
     llvm::SmallVector<std::pair<const Expr *, int>, 4> Parts;
     if (!splitPointer(P, VD, Parts, paths())) {
       A.Why = "argument is not a named pointer or array plus an offset";
+      if (rowArgsFromFlags())
+        arrayRowArg(P, B, A);
       return;
     }
     if (!resolveBase(VD, A.Offset, A.Base, A.Why, A.BaseMayAlias)) {
@@ -1789,6 +1804,170 @@ private:
       A.Why = FirstWhy;
       return;
     }
+    A.Affine = true;
+  }
+
+  /// Phase 4 (-row-args): `A[X]` (decayed), `&A[X][c]`, `A`, `&A[e]`, or
+  /// any of them plus or minus integer offsets, where A is a named true
+  /// multi-dimensional array (or an unmodified pointer to rows) whose
+  /// dimensions after the first are constant: sets Base, RowOf, Offset,
+  /// RowDims and RowExtents (see CallArg). Leaves A as it is when the
+  /// argument has another shape; keeps Base with Affine false when a
+  /// subscript or offset isn't affine.
+  void arrayRowArg(const Expr *P, const AffineBuilder &B, CallArg &A) {
+    llvm::SmallVector<std::pair<const Expr *, int>, 4> Parts;
+    while (true) {
+      P = peelPointerCasts(P);
+      const auto *BO = dyn_cast<BinaryOperator>(P);
+      if (!BO || (BO->getOpcode() != BO_Add && BO->getOpcode() != BO_Sub))
+        break;
+      const bool L = BO->getLHS()->getType()->isPointerType();
+      const bool R = BO->getRHS()->getType()->isPointerType();
+      if (L && !R) {
+        Parts.push_back(
+            {BO->getRHS(), BO->getOpcode() == BO_Sub ? -1 : 1});
+        P = BO->getLHS();
+      } else if (R && !L && BO->getOpcode() == BO_Add) {
+        Parts.push_back({BO->getLHS(), 1});
+        P = BO->getRHS();
+      } else {
+        return;
+      }
+    }
+    // The row: `A[X]` of array type (peelPointerCasts took its decay off),
+    // or the row `&A[X][c]` indexes, c then an offset in it. Or no row:
+    // the array itself, `A` or `&A[e]` (e then an offset in rows).
+    const ArraySubscriptExpr *Row = nullptr;
+    const Expr *BaseE = nullptr;
+    if (const auto *UO = dyn_cast<UnaryOperator>(P)) {
+      if (UO->getOpcode() != UO_AddrOf)
+        return;
+      const auto *Elt =
+          dyn_cast<ArraySubscriptExpr>(UO->getSubExpr()->IgnoreParens());
+      if (!Elt)
+        return;
+      Parts.push_back({Elt->getIdx(), 1});
+      const auto *ICE =
+          dyn_cast<ImplicitCastExpr>(Elt->getBase()->IgnoreParens());
+      if (!ICE || (ICE->getCastKind() != CK_ArrayToPointerDecay &&
+                   ICE->getCastKind() != CK_LValueToRValue))
+        return;
+      const Expr *In = ICE->getSubExpr()->IgnoreParens();
+      if (ICE->getCastKind() == CK_ArrayToPointerDecay &&
+          isa<ArraySubscriptExpr>(In))
+        Row = cast<ArraySubscriptExpr>(In);
+      else
+        BaseE = In;
+    } else if (isa<ArraySubscriptExpr>(P)) {
+      Row = cast<ArraySubscriptExpr>(P);
+      // A subscript of pointer type (`double *p[N]; f(p[i])`) is a pointer
+      // loaded from memory, not a row.
+      if (!Row->getType()->isArrayType())
+        return;
+    } else if (isa<DeclRefExpr>(P) || isa<MemberExpr>(P)) {
+      BaseE = P;
+    } else {
+      return;
+    }
+
+    // The row's subscripts, outermost first, down to the named base (as
+    // recordSubscriptChain).
+    llvm::SmallVector<const Expr *, 4> Idx;
+    for (const ArraySubscriptExpr *Cur = Row; Cur;) {
+      Idx.insert(Idx.begin(), Cur->getIdx());
+      const auto *ICE = dyn_cast<ImplicitCastExpr>(Cur->getBase()->IgnoreParens());
+      if (!ICE)
+        return;
+      const Expr *In = ICE->getSubExpr()->IgnoreParens();
+      if (ICE->getCastKind() == CK_ArrayToPointerDecay) {
+        if (const auto *Next = dyn_cast<ArraySubscriptExpr>(In)) {
+          Cur = Next;
+          continue;
+        }
+      } else if (ICE->getCastKind() != CK_LValueToRValue) {
+        return;
+      }
+      BaseE = In;
+      break;
+    }
+    // A field path (`s->atoms->f[i]`) names its own synthetic base, which
+    // pathBase has already checked the loop leaves unchanged.
+    const VarDecl *PathVD =
+        isa<MemberExpr>(BaseE) && paths() ? paths()(BaseE) : nullptr;
+    const auto *DRE = dyn_cast<DeclRefExpr>(BaseE);
+    const VarDecl *VD =
+        PathVD ? PathVD
+               : DRE ? canon(dyn_cast<VarDecl>(DRE->getDecl())) : nullptr;
+    if (!VD)
+      return;
+    // Base's dimensions: a pointer to rows counts its pointer as the first.
+    // Every one after the first must be a constant array.
+    QualType T = VD->getType().getCanonicalType();
+    std::vector<int64_t> Extents;
+    if (const auto *PT = T->getAs<PointerType>()) {
+      Extents.push_back(0);
+      T = PT->getPointeeType().getCanonicalType();
+    } else if (const ArrayType *AT = C.Ctx.getAsArrayType(T)) {
+      const auto *CAT = dyn_cast<ConstantArrayType>(AT);
+      Extents.push_back(CAT ? CAT->getSize().getSExtValue() : 0);
+      T = AT->getElementType().getCanonicalType();
+    } else {
+      return;
+    }
+    while (T->isArrayType()) {
+      const auto *CAT = C.Ctx.getAsConstantArrayType(T);
+      if (!CAT)
+        return;
+      Extents.push_back(CAT->getSize().getSExtValue());
+      T = CAT->getElementType().getCanonicalType();
+    }
+    // A true multi-dimensional array (anything else was splitPointer's).
+    if (Extents.size() < 2 || Idx.size() >= Extents.size())
+      return;
+
+    // The base, as recordSubscriptChain takes a multi-dimensional one.
+    std::string Why;
+    if (!PathVD && VD->getType()->isPointerType()) {
+      if (C.Facts.DeclaredHere.count(VD)) {
+        A.Why = "argument's base pointer " + quoted(VD) + " is set inside the " +
+                C.scope();
+        return;
+      }
+      if (otherWrites(VD, C.Facts, {}, C, Why)) {
+        A.Why = "argument's base pointer " + quoted(VD) + " " + Why;
+        return;
+      }
+      A.BaseMayAlias = !isa<ParmVarDecl>(VD) ||
+                       C.FunctionFacts.WriteSites.count(VD) ||
+                       C.FunctionAddressTaken.count(VD);
+    }
+    A.Base = VD;
+    // Set even when a subscript isn't affine: Summaries then knows the
+    // callee's subscripts are not in Base's dimensions.
+    A.RowDims = dimExtents(VD->getType(), Extents.size());
+    A.RowExtents = std::move(Extents);
+
+    std::vector<AffineExpr> RowOf;
+    for (const Expr *I : Idx) {
+      AffineExpr E;
+      if (!B.build(I, E, Why)) {
+        A.Why = Why;
+        return;
+      }
+      RowOf.push_back(std::move(E));
+    }
+    AffineExpr Off;
+    for (const auto &[E, Sign] : Parts) {
+      AffineExpr Part;
+      if (!B.build(E, Part, Why) ||
+          (Sign < 0 && !AffineBuilder::scale(Part, -1, Why)) ||
+          !AffineBuilder::add(Off, Part, Why)) {
+        A.Why = Why;
+        return;
+      }
+    }
+    A.Offset = std::move(Off);
+    A.RowOf = std::move(RowOf);
     A.Affine = true;
   }
 

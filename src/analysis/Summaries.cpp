@@ -242,6 +242,88 @@ bool composeRow(ArrayAccess &Y, const CallArg &Arg, const RangeMap &Ranges,
   return true;
 }
 
+/// The smallest (Lo) and largest (Hi) value of E over the loop ranges (the
+/// callee's in Ranges, the caller's in Outer), each end known (HasLo,
+/// HasHi) when every term's end that bounds it is constant.
+void spanEnds(const AffineExpr &E, const RangeMap &Ranges,
+              const RangeMap &Outer, bool &HasLo, __int128 &Lo, bool &HasHi,
+              __int128 &Hi) {
+  HasLo = HasHi = E.SymTerms.empty();
+  Lo = Hi = E.Const;
+  for (const auto &[V, K] : E.IVTerms) {
+    auto It = Ranges.find(V);
+    if (It == Ranges.end() && (It = Outer.find(V)) == Outer.end()) {
+      HasLo = HasHi = false;
+      return;
+    }
+    const IVRange &R = It->second;
+    auto End = [](const std::optional<AffineExpr> &X, bool &Has,
+                  __int128 &Into, int64_t K) {
+      if (!X || !X->isConstant())
+        Has = false;
+      else
+        Into += __int128(K) * X->Const;
+    };
+    End(K > 0 ? R.Lo : R.Hi, HasLo, Lo, K);
+    End(K > 0 ? R.Hi : R.Lo, HasHi, Hi, K);
+  }
+}
+
+/// Phase 4 (-row-args): the argument points into a true multi-dimensional
+/// array (`A[X]`, `&A[X][c]`, `A`), so the callee's p[e] is A[X][c + e]:
+/// the very access `A[X][c + e]` written in the caller, tested like one
+/// (C's rule that a subscript stays inside its row is assumed for both). A
+/// subscript the ranges put provably outside a row is refused.
+bool composeArrayRow(ArrayAccess &Y, const CallArg &Arg,
+                     const RangeMap &Ranges, const RangeMap &Outer,
+                     std::string &Why) {
+  if (Y.Delinearized || !Y.RowLengths.empty() || Y.Subscripts.empty() ||
+      Arg.RowOf.size() + Y.Subscripts.size() != Arg.RowDims.size() ||
+      Arg.RowDims.size() != Arg.RowExtents.size()) {
+    Why = "the argument '" + Arg.Text +
+          "' points into a row of a multi-dimensional array, and the callee "
+          "indexes it with another shape";
+    return false;
+  }
+  if (!addScaled(Y.Subscripts[0], Arg.Offset, 1)) {
+    Why = "subscript coefficient overflows";
+    return false;
+  }
+  // C's row rule is what makes the per-dimension test sound here; refuse
+  // what visibly breaks it: either end the ranges put outside the row (an
+  // end that is unknown is trusted to the rule), or a
+  // step of a row or more (a row pointer used as a flat matrix,
+  // `p[r * N + j]`), which leaves the row as soon as r takes two values.
+  for (size_t D = 0; D < Y.Subscripts.size(); ++D) {
+    const int64_t Ext = Arg.RowExtents[Arg.RowOf.size() + D];
+    if (Ext <= 0)
+      continue;
+    const AffineExpr &E = Y.Subscripts[D];
+    bool Flat = false;
+    for (const auto &[V, K] : E.IVTerms)
+      Flat |= K >= Ext || K <= -Ext;
+    bool HasLo, HasHi;
+    __int128 Lo, Hi;
+    spanEnds(E, Ranges, Outer, HasLo, Lo, HasHi, Hi);
+    auto Outside = [&](bool Has, __int128 V) {
+      return Has && (V < 0 || V > Ext - 1);
+    };
+    if (Flat || Outside(HasLo, Lo) || Outside(HasHi, Hi)) {
+      Why = "the argument '" + Arg.Text + "' points into a row of " +
+            std::to_string(Ext) + " elements, and the callee's subscript " +
+            (Flat ? "steps a row or more at a time"
+                  : "runs outside it");
+      return false;
+    }
+  }
+  std::vector<AffineExpr> Subs = Arg.RowOf;
+  Subs.insert(Subs.end(), Y.Subscripts.begin(), Y.Subscripts.end());
+  Y.Subscripts = std::move(Subs);
+  Y.DimExtents = Arg.RowDims;
+  Y.Rank = Arg.RowDims.size();
+  return true;
+}
+
 /// One access of Def's summary, at call CS, in the caller's terms (with
 /// Ranges the substituted callee ranges). OnlyParams at the loop itself.
 ArrayAccess composeAccess(const ArrayAccess &X, const FunctionDecl *Def,
@@ -282,6 +364,10 @@ ArrayAccess composeAccess(const ArrayAccess &X, const FunctionDecl *Def,
     if (!A->Affine) {
       makeNonAffine(Y, "parameter " + quoted(X.Base) + " receives " +
                            argText(CS, *K) + " (" + A->Why + ")");
+      // Phase 4: the callee's subscripts are not in a row argument's base's
+      // dimensions, so no extent or bound of that base applies to them.
+      if (!A->RowDims.empty())
+        Y.Rank = 0;
       return Y;
     }
   }
@@ -324,6 +410,13 @@ ArrayAccess composeAccess(const ArrayAccess &X, const FunctionDecl *Def,
   }
   if (!Arg)
     return Y;
+  if (!Arg->RowDims.empty()) {
+    if (!composeArrayRow(Y, *Arg, Ranges, Outer, Why)) {
+      makeNonAffine(Y, Why);
+      Y.Rank = 0; // as above
+    }
+    return Y;
+  }
   if (Arg->RowIndex) {
     if (!composeRow(Y, *Arg, Ranges, Outer, Why))
       makeNonAffine(Y, Why);
@@ -454,6 +547,18 @@ private:
 void addressArgs(const CallSite &CS, llvm::DenseSet<const Expr *> &Out) {
   for (const Expr *Arg : CS.Call->arguments()) {
     const Expr *P = Arg->IgnoreParenImpCasts();
+    // Phase 4 (-row-args): through pointer arithmetic, `A[i] + 1`.
+    while (rowArgsFromFlags()) {
+      const auto *BO = dyn_cast<BinaryOperator>(P);
+      if (!BO || (BO->getOpcode() != BO_Add && BO->getOpcode() != BO_Sub))
+        break;
+      if (BO->getLHS()->getType()->isPointerType())
+        P = BO->getLHS()->IgnoreParenImpCasts();
+      else if (BO->getRHS()->getType()->isPointerType())
+        P = BO->getRHS()->IgnoreParenImpCasts();
+      else
+        break;
+    }
     Out.insert(P);
     if (const auto *UO = dyn_cast<UnaryOperator>(P);
         UO && UO->getOpcode() == UO_AddrOf)

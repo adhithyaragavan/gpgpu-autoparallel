@@ -1,0 +1,18 @@
+# Phase 4 (-row-args=off): a row of a multi-dimensional array passed to a
+# callee can't be named (the ablation baseline; byte-identical to 0b8ead5).
+# tests/rows.c pins the default. Loop lines are those of that fixture.
+RUN: %p05 %S/rows.c -row-args=off -- %cflags | FileCheck --check-prefix=OFF %s
+OFF-LABEL: rows.c:140:3
+OFF: R dot(): p[k] : non-affine: parameter 'p' receives 'A[i]' (argument is not a named pointer or array plus an offset){{$}}
+OFF: safety     : UNKNOWN{{$}}
+OFF-LABEL: rows.c:184:3
+OFF: RW scale(): r[k] : non-affine: parameter 'r' receives 'A[i] + 1' (argument is not a named pointer or array plus an offset){{$}}
+OFF: safety     : UNKNOWN{{$}}
+OFF-LABEL: rows.c:280:3
+OFF: RW plane_scale(): p[j][k] : non-affine: parameter 'p' receives 'B[i]' (argument is not a named pointer or array plus an offset){{$}}
+OFF: safety     : UNKNOWN{{$}}
+OFF-LABEL: rows.c:338:3
+OFF: safety     : UNKNOWN{{$}}
+OFF-LABEL: rows.c:359:3
+OFF: RW scale_row(): scale(): r[k] : non-affine: parameter 'r' receives 'a[i]' (argument is not a named pointer or array plus an offset){{$}}
+OFF: safety     : UNKNOWN{{$}}

@@ -41,7 +41,7 @@ RULES_OFF = ["-ipa=coarse", "-value-bounds=off", "-size-bounds=off", "-tri-range
              "-field-scalars=off", "-known-functions=off", "-cross-tu=off",
              "-linked-counters=off", "-bound-checks=off", "-box-offsets=off",
              "-iter-locals=off", "-typed-reads=false", "-field-allocs=false",
-             "-whole-program=false"]
+             "-row-args=off", "-whole-program=false"]
 ABLATIONS = {
     "all-cpu": ["-policy", "all-cpu"],
     "builtin-cpu": ["-machine=" + BUILTIN],

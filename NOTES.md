@@ -5149,3 +5149,54 @@ A second fact-check recomputed ~75 claims from the raw files: no number contradi
 today's tool reproduces the T4 notebook's 90 rewrites, the correctness run's pragma sets and the
 poster example byte for byte. `docs/poster/abstract.md` is tracked now (`.gitignore` rule anchored
 to `/ABSTRACT.md`).
+
+## 2026-12-16: row arguments of multi-dimensional arrays (`-row-args`)
+
+The gap found while building the poster example (2026-12-08): `dot(A[i], x, n)` and
+`dot(&A[i][0], x, n)` with `double A[N][N]` gave "argument is not a named pointer or array plus an
+offset", so every loop that hands a row to a helper was UNKNOWN. Now (`-row-args`, default on;
+off = byte-identical to 0b8ead5 on tests/, benchmarks/, PolyBench, XSBench and CoMD):
+- `AffineAccess.cpp` `arrayRowArg` (only where `splitPointer` fails): `A[X]`, `&A[X][c]`, the
+  whole array `A`, `&A[e]`, any of them plus or minus integers, for a named true
+  multi-dimensional array, an unmodified pointer to rows, or a field path (`s->atoms->f[i]`,
+  `real3 *f`); every dimension after the first constant (no VLA rows). `CallArg::RowOf` /
+  `RowDims` / `RowExtents`.
+- `Summaries.cpp` `composeArrayRow`: the callee's p[e][...] becomes A[X...][c + e][...], the
+  access the caller would get writing `A[X][c + e]` itself, and is tested per dimension like a
+  native one. `addressArgs` looks through pointer arithmetic (`A[i] + 1`), so the row's own
+  address-taken access is dropped as for a direct argument.
+
+**Soundness rests on C's row rule** (a subscript stays inside its row: C11 6.5.6p8, J.2 "a[1][7]
+given int a[4][5]"), which the per-dimension test already assumes for native `A[i][k]`. So the
+composition refuses what visibly breaks it: either end of the callee's subscript range that the
+loop ranges put outside the row (an unknown end is trusted to the rule), and any step of a row or
+more (`p[r * N + j]`: a row pointer used as a flat matrix). A failed row argument carries no
+rank (`Rank = 0`), so no extent of the base is applied to the callee's subscripts.
+
+**Adversarial review (2026-12-16): 3 false SAFE, fixed** (all runtime-confirmed, offload ones
+aborted on the host device):
+1. `A[i] - 1` with a symbolic callee length: the outside check needed both ends constant.
+2. `bump_row(A[0], i)` writing `p[r * N + j]`: flat indexing through a row (also a wrong
+   `map(G[0:1][0:48])` for the read-only version).
+3. (found re-running 1's reproducers after the fix) `A[i] + N`: a range starting past the
+   row's end was not tested.
+All three are cases 15-18 of `tests/rows.c`. Held up: same-array rows in one call, run-time
+overlap guards with aliasing pointer-to-rows parameters, casts, VLAs, arrays of pointers,
+unions, changing bases, recursion, cross-file, 3-D planes, map() sections and target data
+hoisting with OFFLOAD=1. Pre-existing, not this change: native `A[i][k - 1]`, `A[i][k + N]`
+and `A[0][i * N + j]` are SAFE by the same row rule (a flat walk through a true 2-D array is
+undefined behaviour in C, but common); the same holds for a symbolic callee length past the
+row. Candidate: apply the same end/step refusal to native accesses.
+
+**Results:** PolyBench and XSBench unchanged (their kernels don't pass rows). CoMD: 3 more SAFE
+loops, all force/state zeroing through `zeroReal3(s->atoms->f[ii])` (ljForce.c:158, eam.c:239,
+initAtoms.c:39); expert loops matched 4 -> 6 of 15, 7 -> 9 with -fp-reductions.
+`eval/ablation/coverage.py` regenerated with a `row-args=off` row (and in "all rules off"), plus
+the `-callee-trips=off` / `-outer-wins=off` decision rows: PolyBench and CoMD unchanged by those;
+XSBench 3 CPU thresholds (as 7d0c200 said). The coverage tables had not been regenerated since
+7d0c200, so XSBench's symbolic-trips=off and naive rows moved too.
+
+New `tests/rows.{c,test}` (18 cases) + `eval/runtime/rows_main.c` (in CI natively and with
+OFFLOAD=1, naive and gated). Pre-existing nit seen on the way: the pricing text shows
+`map(to: s->f[...])` for a written field path (field paths are never offloaded, so only the
+text is wrong).

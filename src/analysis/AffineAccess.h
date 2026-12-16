@@ -146,6 +146,8 @@ bool boundChecksFromFlags();
 bool boxOffsetsFromFlags();
 /// -field-scalars (Phase 2.5; default on): FieldPath::Scalar symbols.
 bool fieldScalarsFromFlags();
+/// -row-args (Phase 4; default on): CallArg::RowOf.
+bool rowArgsFromFlags();
 /// -tri-ranges / -sibling-ranges (Phase 2.5; default on): boundingRange.
 bool triRangesFromFlags();
 bool siblingRangesFromFlags();
@@ -317,6 +319,19 @@ struct CallArg {
   /// (affine) part of the offset.
   std::optional<AffineExpr> RowIndex;
   const clang::VarDecl *RowLength = nullptr;
+  /// Phase 4 (-row-args): a pointer into a true multi-dimensional array
+  /// Base: into a row, `A[X]`, `&A[X][c]`, or to rows, `A`, `&A[e]` (any
+  /// of them plus or minus integers). The callee's p[e][...] is then
+  /// Base[RowOf...][Offset + e][...], the access the caller would get by
+  /// writing `A[X][e]` itself. Set when RowDims is not empty (with Affine
+  /// false when a subscript or offset isn't affine): RowOf holds
+  /// the subscripts that pick the row (none for a pointer to rows), RowDims
+  /// the extent of each of Base's dimensions as text (as
+  /// ArrayAccess::DimExtents) and RowExtents as numbers (every dimension
+  /// but the first is constant).
+  std::vector<AffineExpr> RowOf;
+  std::vector<std::string> RowDims;
+  std::vector<int64_t> RowExtents;
 };
 
 /// A direct call inside the analyzed code, with its arguments.
